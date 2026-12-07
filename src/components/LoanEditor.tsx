@@ -1,0 +1,313 @@
+import { useMemo, useRef, useState } from "react";
+import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { useAppStore } from "../store/StoreContext";
+import { loanDate, parseLoanAmount } from "../store/loans";
+import type { Loan, LoanScheduleInput } from "../types";
+import { formatMoney, toISODate } from "../utils/format";
+import { loanScheduleFromPdf, readLoanPdf, type LoanPdfPreview } from "../utils/loanPdf";
+import { Sheet } from "./Sheet";
+
+type LinkedSource = NonNullable<Loan["linkedSource"]>;
+type Row = { key: number; dueDate: string; amount: string };
+
+export const loanField = "min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface2/50 px-3 text-base font-semibold text-ink outline-none focus:border-accent";
+export const loanPrimary = "press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-3 py-2 text-sm font-bold text-on-accent disabled:opacity-45";
+export const loanSecondary = "press flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-sm font-bold text-ink disabled:opacity-45";
+
+function asDraftRows(rows: LoanScheduleInput[], getKey: () => number): Row[] {
+  return rows.map(({ dueDate, amount }) => ({ key: getKey(), dueDate, amount: String(amount).replace(".", ",") }));
+}
+
+export function LoanEditor({
+  mode,
+  startWithPdf = false,
+  loan,
+  onClose,
+}: {
+  mode: "new" | "replace";
+  startWithPdf?: boolean;
+  loan?: Loan;
+  onClose: () => void;
+}) {
+  const { addLoan, replaceLoanSchedule, loans, transactions, plannedExpenses, getCategoriesByType } = useAppStore();
+  const categories = getCategoriesByType("expense");
+  const categoryName = (id: string) => categories.find((category) => category.id === id)?.name;
+  const today = toISODate(new Date());
+  const nextRowKey = useRef(loan?.schedule.length ?? 0);
+  const latestImport = useRef(0);
+  const submitLock = useRef(false);
+  const [title, setTitle] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [linkValue, setLinkValue] = useState("");
+  const [rows, setRows] = useState<Row[]>(() => mode === "replace"
+    ? (loan?.schedule ?? [])
+      .filter((item) => item.dueDate > today && !item.paidAt)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .map((item, index) => ({ key: index, dueDate: item.dueDate, amount: String(item.amount).replace(".", ",") }))
+    : []);
+  const [preview, setPreview] = useState<LoanPdfPreview | null>(null);
+  const [selectedColumn, setSelectedColumn] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [loadingError, setLoadingError] = useState("");
+  const [initialPastRows, setInitialPastRows] = useState<LoanScheduleInput[]>([]);
+  const [ignoredRows, setIgnoredRows] = useState(0);
+
+  const legacy = [
+    ...transactions.filter((entry) => entry.type === "expense" && entry.flag === "regular"
+      && entry.recurrencePeriod === "monthly" && typeof entry.dueDay === "number")
+      .map((entry) => ({ source: "transaction" as const, id: entry.id, title: entry.comment || categoryName(entry.categoryId) || "Регулярный расход", categoryId: entry.categoryId })),
+    ...plannedExpenses.filter((entry) => entry.repeat === "monthly")
+      .map((entry) => ({ source: "plan" as const, id: entry.id, title: entry.title, categoryId: entry.categoryId })),
+  ].filter((entry) => !loans.some((existing) => existing.linkedSource?.source === entry.source && existing.linkedSource.id === entry.id));
+  const linked = legacy.find((entry) => `${entry.source}:${entry.id}` === linkValue);
+  const blockedReplacementDates = useMemo(() => new Set(
+    loan?.schedule.filter((item) => item.paidAt).map((item) => item.dueDate) ?? [],
+  ), [loan]);
+
+  const parsedRows = useMemo(() => {
+    return rows.map((row) => {
+      const amount = parseLoanAmount(row.amount);
+      const valid = loanDate(row.dueDate) !== null && amount !== null
+        && (mode !== "replace" || (row.dueDate > today && !blockedReplacementDates.has(row.dueDate)));
+      return valid ? { dueDate: row.dueDate, amount } : null;
+    });
+  }, [rows, mode, today, blockedReplacementDates]);
+  const duplicateRows = new Set(rows.map((row) => row.dueDate)).size < rows.length;
+  const canSave = !loading && !preview && rows.length > 0 && parsedRows.every((row) => row !== null) && !duplicateRows
+    && (mode === "replace" ? Boolean(loan && !loan.closedAt) : Boolean(title.trim() && categoryId));
+
+  const closeEditor = () => {
+    latestImport.current += 1;
+    onClose();
+  };
+
+  const selectLink = (value: string) => {
+    setLinkValue(value);
+    const entry = legacy.find((candidate) => `${candidate.source}:${candidate.id}` === value);
+    if (!entry) return;
+    if (!title.trim()) setTitle(entry.title);
+    if (!categoryId && categoryName(entry.categoryId)) setCategoryId(entry.categoryId);
+  };
+
+  const importFile = async (file: File) => {
+    const requestId = ++latestImport.current;
+    setLoading(true);
+    setLoadingError("");
+    setPreview(null);
+    setSelectedColumn("");
+    setInitialPastRows([]);
+    setIgnoredRows(0);
+    try {
+      const result = await readLoanPdf(file);
+      if (latestImport.current !== requestId) return;
+      setPreview(result);
+      setSelectedColumn(result.suggestedColumnId ?? "");
+    } catch (error) {
+      if (latestImport.current !== requestId) return;
+      setLoadingError(error instanceof Error ? error.message : "Не удалось прочитать PDF. Добавьте строки вручную.");
+    } finally {
+      if (latestImport.current === requestId) setLoading(false);
+    }
+  };
+
+  const usePdfRows = () => {
+    if (!preview || !selectedColumn) return;
+    try {
+      const imported = loanScheduleFromPdf(preview, selectedColumn);
+      const upcoming = imported.filter((item) => (mode === "replace" ? item.dueDate > today : item.dueDate >= today)
+        && !blockedReplacementDates.has(item.dueDate));
+      if (mode === "replace" && upcoming.length === 0) {
+        setLoadingError("В выбранном столбце нет новых строк после сегодняшней даты. Текущий черновик сохранён.");
+        return;
+      }
+      setRows(asDraftRows(upcoming, () => nextRowKey.current++));
+      setInitialPastRows(mode === "new" ? imported.filter((item) => item.dueDate < today) : []);
+      setIgnoredRows(imported.length - upcoming.length);
+      setLoadingError("");
+      setPreview(null);
+    } catch (error) {
+      setLoadingError(error instanceof Error ? error.message : "Нет строк для выбранного столбца.");
+    }
+  };
+
+  const updateRow = (key: number, patch: Partial<Pick<Row, "dueDate" | "amount">>) =>
+    setRows((current) => current.map((row) => row.key === key ? { ...row, ...patch } : row));
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canSave || submitLock.current) return;
+    submitLock.current = true;
+    const schedule = parsedRows.filter((row): row is LoanScheduleInput => row !== null)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    if (mode === "new") {
+      const linkedSource: LinkedSource | undefined = linked && { source: linked.source, id: linked.id };
+      addLoan({ title: title.trim(), categoryId, schedule, linkedSource });
+    } else if (loan) {
+      replaceLoanSchedule(loan.id, schedule);
+    }
+    closeEditor();
+  };
+
+  const showPdfFirst = startWithPdf || mode === "replace";
+  const pdfPanel = (
+    <div className={`space-y-2 rounded-[22px] border p-3 ${startWithPdf || mode === "replace" ? "border-accent/30 bg-accent-soft" : "border-line bg-surface2/35"}`}>
+      <label className={`relative cursor-pointer ${loanSecondary}`}>
+        {loading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <FileUp size={16} aria-hidden="true" />}
+        {loading ? "Читаю PDF…" : "Выбрать PDF банка"}
+        <input
+          type="file"
+          accept=".pdf,application/pdf"
+          aria-label="Выбрать PDF банка"
+          disabled={loading}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void importFile(file);
+          }}
+        />
+      </label>
+      <p className="text-xs leading-relaxed text-muted">Файл обрабатывается на устройстве и никуда не отправляется. Если это скан, внесите строки вручную.</p>
+      {loadingError && <p role="alert" className="text-[13px] font-semibold text-expense">{loadingError}</p>}
+      {preview && (
+        <div className="space-y-2.5">
+          <label className="block space-y-1.5">
+            <span className="text-sm font-bold">Столбец с полной суммой платежа</span>
+            <select value={selectedColumn} onChange={(event) => setSelectedColumn(event.target.value)} className={loanField}>
+              <option value="">Выберите столбец</option>
+              {preview.columns.map((column) => (
+                <option key={column.id} value={column.id}>{column.label} · {column.rowCount} строк</option>
+              ))}
+            </select>
+          </label>
+          {preview.warnings.map((warning, index) => <p key={index} className="text-xs leading-relaxed text-muted">{warning}</p>)}
+          <button type="button" disabled={!selectedColumn} onClick={usePdfRows} className={`w-full ${loanSecondary}`}>Показать даты и суммы</button>
+          <button type="button" className="press min-h-11 w-full rounded-xl text-sm font-bold text-muted" onClick={() => setPreview(null)}>Продолжить вручную</button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <Sheet open onClose={closeEditor}>
+      <form className="space-y-4 pb-1" onSubmit={submit}>
+        <header className="pt-1">
+          <h2 className="font-display text-[17px] font-semibold">
+            {mode === "replace" ? "Обновить график" : "Новый кредит"}
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">
+            {mode === "replace"
+              ? `${loan?.title || ""}. Меняются только будущие платежи. История, просроченные взносы и платёж на сегодня сохранятся.`
+              : "Добавьте график банка. В баланс попадут только платежи, которые вы запишете."}
+          </p>
+        </header>
+        {showPdfFirst && pdfPanel}
+
+        {mode === "new" && (
+          <>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">Название кредита</span>
+              <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Например, автокредит" maxLength={70} className={loanField} />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">Категория расхода</span>
+              <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={loanField}>
+                <option value="">Выберите категорию</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>{category.icon} {category.name}</option>
+                ))}
+              </select>
+            </label>
+            {legacy.length > 0 && (
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold">Связать со старым напоминанием</span>
+                <select value={linkValue} onChange={(event) => selectLink(event.target.value)} className={loanField}>
+                  <option value="">Не связывать</option>
+                  {legacy.map((entry) => (
+                    <option key={`${entry.source}:${entry.id}`} value={`${entry.source}:${entry.id}`}>
+                      {entry.title} ({entry.source === "plan" ? "план" : "расход"})
+                    </option>
+                  ))}
+                </select>
+                <span className="block text-xs leading-relaxed text-muted">
+                  Старый повтор выключится, чтобы не было двух напоминаний. Проведённые расходы останутся.
+                </span>
+              </label>
+            )}
+          </>
+        )}
+
+        {!showPdfFirst && pdfPanel}
+
+        <div className="space-y-2">
+          <h3 className="px-1 text-sm font-bold">График платежей</h3>
+          {mode === "replace" && (
+            <p className="px-1 text-xs leading-relaxed text-muted">
+              После подтверждения все будущие неоплаченные строки будут заменены на те, что показаны ниже.
+            </p>
+          )}
+          {rows.length === 0 && <p className="px-1 text-xs text-muted">Заполните дату и сумму каждого взноса или возьмите их из PDF.</p>}
+          {ignoredRows > 0 && (
+            <p className="rounded-xl bg-surface2/55 p-2.5 text-xs leading-relaxed text-muted">
+              {mode === "replace"
+                ? `Пропущено строк за сегодня, прошедшие или уже оплаченные даты: ${ignoredRows}.`
+                : `Прошедших строк из PDF не добавлено: ${ignoredRows}. Их оплата не будет записана автоматически.`}
+            </p>
+          )}
+          {initialPastRows.length > 0 && (
+            <button type="button" className={`w-full ${loanSecondary}`} onClick={() => {
+              const keys = new Set(rows.map((row) => row.dueDate));
+              setRows([...asDraftRows(initialPastRows.filter((row) => !keys.has(row.dueDate)), () => nextRowKey.current++), ...rows]);
+              setInitialPastRows([]);
+              setIgnoredRows(0);
+            }}>Добавить прошедшие даты как неоплаченные</button>
+          )}
+          {rows.map((row, index) => (
+            <div key={row.key} className="grid items-end gap-2 rounded-[19px] border border-line bg-surface p-2.5 [grid-template-columns:minmax(0,1.25fr)_minmax(0,1fr)_2.5rem]">
+              <label className="min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-muted">Дата {index + 1}</span>
+                <input type="date" value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} className={`${loanField} [text-align:start]`} />
+              </label>
+              <label className="min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-muted">Сумма, ₽</span>
+                <input aria-label={`Сумма платежа ${index + 1}`} inputMode="decimal" value={row.amount} onChange={(event) => updateRow(row.key, { amount: event.target.value })} placeholder="0" className={loanField} />
+              </label>
+              <button
+                type="button"
+                aria-label={`Убрать строку ${index + 1}`}
+                onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}
+                className="press flex h-12 items-center justify-center rounded-xl bg-surface2/50 text-muted"
+              ><Trash2 size={16} aria-hidden="true" /></button>
+            </div>
+          ))}
+          {duplicateRows && <p className="text-xs font-semibold text-expense">Одна дата встречается дважды. Проверьте столбец или объедините суммы за одну дату.</p>}
+          {rows.length > 0 && !duplicateRows && parsedRows.some((row) => row === null) && (
+            <p className="text-xs text-muted">Укажите корректные даты и положительные суммы. Для обновления выбирайте будущие неоплаченные даты.</p>
+          )}
+          <button type="button" onClick={() => setRows((current) => [...current, { key: nextRowKey.current++, dueDate: "", amount: "" }])} className={`w-full ${loanSecondary}`}>
+            <Plus size={16} aria-hidden="true" /> Добавить строку
+          </button>
+        </div>
+
+        {canSave && (
+          <p className="text-xs tabular-nums text-muted">
+            Проверьте график: {rows.length} · {formatMoney(parsedRows.reduce((total, row) => total + (row?.amount ?? 0), 0))}
+          </p>
+        )}
+        <button type="submit" disabled={!canSave} className={loanPrimary}>
+          <Check size={18} aria-hidden="true" /> {mode === "replace" ? "Подтвердить новый график" : "Сохранить кредит"}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function LoanDateField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="flex items-center gap-1.5 text-sm font-bold"><CalendarDays size={15} aria-hidden="true" /> Дата взноса</span>
+      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className={loanField} />
+    </label>
+  );
+}
+

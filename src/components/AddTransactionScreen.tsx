@@ -33,16 +33,18 @@ const PERIODS: { id: RecurrencePeriod; label: string }[] = [
 
 export function AddTransactionScreen({
   initial,
+  defaultType = "expense",
   onClose,
 }: {
   initial?: Transaction | null;
+  defaultType?: TransactionType;
   onClose: () => void;
 }) {
   const { addTransaction, updateTransaction, addCategory, getCategoriesByType, transactions } =
     useAppStore();
 
   const editing = Boolean(initial);
-  const [type, setType] = useState<TransactionType>(initial?.type || "expense");
+  const [type, setType] = useState<TransactionType>(initial?.type ?? defaultType);
   const [expr, setExpr] = useState<string>(initial ? String(initial.amount) : "");
   const [categoryId, setCategoryId] = useState<string>(initial?.categoryId || "");
   const [comment, setComment] = useState(initial?.comment || "");
@@ -177,6 +179,7 @@ export function AddTransactionScreen({
           {(["expense", "income"] as const).map((t) => (
             <button
               key={t}
+              aria-pressed={type === t}
               onClick={() => switchType(t)}
               className={`relative z-10 h-9.5 rounded-full text-[13px] font-bold transition-colors duration-300 ${
                 type === t ? "text-on-accent" : "text-muted"

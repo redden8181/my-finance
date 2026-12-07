@@ -15,8 +15,11 @@ export interface Transaction {
   recurrencePeriod?: RecurrencePeriod;
   createdAt: string;
   dueDay?: number; // 1-31, день ежемесячного платежа
+  reminderDisabled?: boolean;
   lastPaidAt?: string; // когда подтверждена оплата цикла
   lastPaidDueDate?: string; // срок оплаченного цикла
+  loanId?: string;
+  loanInstallmentId?: string;
   debtId?: string; // связь с долгом
   debtKind?: "open" | "repay";
 }
@@ -77,6 +80,27 @@ export interface MonthlyReport {
   flagBreakdown: { flag: TransactionFlag; total: number }[];
 }
 
+export interface LoanScheduleInput {
+  dueDate: string; // calendar date (YYYY-MM-DD), independent of timezone
+  amount: number;
+}
+
+export interface LoanInstallment extends LoanScheduleInput {
+  id: string;
+  paidAmount?: number;
+  paidAt?: string;
+}
+
+export interface Loan {
+  id: string;
+  title: string;
+  categoryId: string;
+  schedule: LoanInstallment[];
+  createdAt: string;
+  closedAt?: string;
+  linkedSource?: { source: "transaction" | "plan"; id: string };
+}
+
 export interface StoredData {
   transactions: Transaction[];
   categories: Category[];
@@ -85,4 +109,5 @@ export interface StoredData {
   lastCheckedMonth: string; // "YYYY-MM"
   debts: Debt[];
   plannedExpenses: PlannedExpense[];
+  loans: Loan[];
 }

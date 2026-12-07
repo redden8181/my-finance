@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
-import { Plus, Settings, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
-import type { Transaction } from "./types";
+import type { Transaction, TransactionType } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
 import { AddTransactionScreen } from "./components/AddTransactionScreen";
 import { AnalyticsScreen } from "./components/AnalyticsScreen";
+import { BottomNavigation, type WalletTab } from "./components/BottomNavigation";
 import { DebtsScreen } from "./components/DebtsScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 
-type Tab = "home" | "analytics";
-type Overlay = null | "add" | "edit" | "settings" | "debts" | "planned";
+type Overlay = null | "add" | "edit" | "planned";
 
 function AppShell() {
   const { settings } = useAppStore();
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<WalletTab>("home");
+  const [newType, setNewType] = useState<TransactionType>("expense");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [online, setOnline] = useState<boolean>(navigator.onLine);
@@ -40,6 +41,17 @@ function AppShell() {
       window.removeEventListener("offline", goOffline);
     };
   }, []);
+
+  const openTab = (next: WalletTab) => {
+    if (next === tab) return;
+    setTab(next);
+    window.scrollTo(0, 0);
+  };
+
+  const openNewTransaction = (type: TransactionType) => {
+    setNewType(type);
+    setOverlay("add");
+  };
 
   const openEdit = (tx: Transaction) => {
     setEditingTx(tx);
@@ -88,63 +100,33 @@ function AppShell() {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2.5 px-5 pb-3.5">
-          <div className="relative grid flex-1 grid-cols-2 rounded-full border border-line bg-surface p-1">
-            <span
-              className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ transform: tab === "analytics" ? "translateX(100%)" : "translateX(0)" }}
-            />
-            {(["home", "analytics"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`relative z-10 h-9 rounded-full text-[13px] font-bold transition-colors duration-300 ${
-                  tab === t ? "text-on-accent" : "text-muted"
-                }`}
-              >
-                {t === "home" ? "Главная" : "Аналитика"}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => setOverlay("settings")}
-            className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink"
-            aria-label="Настройки"
-          >
-            <Settings size={18} strokeWidth={2.2} />
-          </button>
-        </div>
       </header>
 
-      {/* content */}
-      <main className="relative z-10 flex-1 px-5 pt-2">
-        {tab === "home" ? (
-          <HomeScreen
-            key="home"
-            onEdit={openEdit}
-            onOpenDebts={() => setOverlay("debts")}
-            onAddPlanned={() => setOverlay("planned")}
-          />
-        ) : (
-          <AnalyticsScreen key="analytics" onEdit={openEdit} />
+      <main
+        id="wallet-content"
+        className="relative z-10 flex-1 pt-2"
+        style={tab === "debts" || tab === "settings" ? { paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" } : undefined}
+      >
+        {tab === "home" && (
+          <div className="px-5">
+            <HomeScreen
+              onEdit={openEdit}
+              onOpenDebts={() => openTab("debts")}
+              onAddPlanned={() => setOverlay("planned")}
+            />
+          </div>
         )}
+        {tab === "analytics" && (
+          <div className="px-5"><AnalyticsScreen onEdit={openEdit} /></div>
+        )}
+        {tab === "debts" && <DebtsScreen embedded onClose={() => openTab("home")} />}
+        {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
       </main>
 
-      {/* FAB */}
-      <button
-        onClick={() => setOverlay("add")}
-        className="press glow-accent fixed z-40 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-on-accent"
-        style={{
-          right: "max(1.25rem, calc(50% - 215px + 1.25rem))",
-          bottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-        }}
-        aria-label="Добавить операцию"
-      >
-        <Plus size={26} strokeWidth={3} />
-      </button>
+      <BottomNavigation tab={tab} onTab={openTab} onNewTransaction={openNewTransaction} />
 
       {/* overlays */}
-      {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}
+      {overlay === "add" && <AddTransactionScreen defaultType={newType} onClose={() => setOverlay(null)} />}
       {overlay === "edit" && editingTx && (
         <AddTransactionScreen
           initial={editingTx}
@@ -155,8 +137,6 @@ function AppShell() {
         />
       )}
       {overlay === "planned" && <AddPlannedScreen onClose={() => setOverlay(null)} />}
-      {overlay === "debts" && <DebtsScreen onClose={() => setOverlay(null)} />}
-      {overlay === "settings" && <SettingsScreen onClose={() => setOverlay(null)} />}
     </div>
   );
 }

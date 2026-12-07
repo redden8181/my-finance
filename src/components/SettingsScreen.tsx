@@ -28,7 +28,7 @@ const BUILD_TIME =
 
 const HOLD_MS = 2500;
 
-export function SettingsScreen({ onClose }: { onClose: () => void }) {
+export function SettingsScreen({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
   const {
     settings,
     setTheme,
@@ -129,22 +129,22 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <div className="fixed inset-0 z-[55] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col bg-bg">
-      <header className="flex items-center gap-3 px-5 pt-safe pb-3">
-        <button
+    <div className={embedded ? "flex flex-col" : "fixed inset-0 z-[55] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col bg-bg"}>
+      <header className={embedded ? "px-5 pb-4 pt-2" : "flex items-center gap-3 px-5 pt-safe pb-3"}>
+        {!embedded && <button
           onClick={onClose}
           className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
           aria-label="Назад"
         >
           <ChevronLeft size={19} />
-        </button>
-        <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
+        </button>}
+        <h1 className={embedded ? "font-display text-xl font-semibold text-ink" : "flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase"}>
           Настройки
         </h1>
-        <span className="w-10" />
+        {!embedded && <span className="w-10" />}
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 no-scrollbar">
+      <div className={embedded ? "space-y-6 px-5" : "flex-1 space-y-6 overflow-y-auto px-5 pb-10 no-scrollbar"}>
         {message && (
           <div className="animate-pop sticky top-1 z-10 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-center text-[13px] font-bold text-bg shadow-lg">
             {message}

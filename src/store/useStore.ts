@@ -5,6 +5,8 @@ import type {
   Debt,
   DebtDirection,
   MonthlyReport,
+  Loan,
+  LoanScheduleInput,
   PlannedExpense,
   StoredData,
   ThemeMode,
@@ -14,6 +16,8 @@ import type {
 } from "../types";
 import { monthKeyOf, toISODate } from "../utils/format";
 import { getFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
+
+import { normalizeLoanSchedule, preserveLoanSchedule, recordLoanPayment, updateLoanRow } from "./loans";
 
 const STORAGE_KEY = "koshelek_app_data";
 
@@ -63,6 +67,7 @@ function defaultData(): StoredData {
     lastCheckedMonth: monthKeyOf(now.getFullYear(), now.getMonth()),
     debts: [],
     plannedExpenses: [],
+    loans: [],
   };
 }
 
@@ -103,6 +108,7 @@ function loadData(): StoredData {
       lastCheckedMonth: parsed.lastCheckedMonth || base.lastCheckedMonth,
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
       plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [],
+      loans: Array.isArray(parsed.loans) ? parsed.loans : [],
     };
   } catch {
     return defaultData();
@@ -590,6 +596,7 @@ export function useStore() {
         lastCheckedMonth: parsed.lastCheckedMonth || base.lastCheckedMonth,
         debts: Array.isArray(parsed.debts) ? parsed.debts : [],
         plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [],
+        loans: Array.isArray(parsed.loans) ? parsed.loans : [],
       });
       return true;
     } catch {
@@ -612,10 +619,53 @@ export function useStore() {
     [data.categories]
   );
 
-  const confirmFutureExpense = useCallback((target: Pick<FutureExpense, "source" | "id" | "cycle">) => {
+  const confirmFutureExpense = useCallback((target: Pick<FutureExpense, "source" | "id" | "cycle" | "loanId">, actual?: number) => {
     const now = new Date();
     const id = uuid();
-    setData((prev) => recordFutureExpense(prev, target, now, id));
+    setData((prev) => recordFutureExpense(prev, target, now, id, actual));
+  }, []);
+
+  const addLoan = useCallback((input: {
+    title: string; categoryId: string; schedule: LoanScheduleInput[]; linkedSource?: Loan["linkedSource"];
+  }) => {
+    const schedule = normalizeLoanSchedule(input.schedule);
+    const title = input.title.trim();
+    if (!schedule || !title) return;
+    const loan: Loan = {
+      id: uuid(), title, categoryId: input.categoryId, linkedSource: input.linkedSource,
+      schedule: schedule.map((row) => ({ ...row, id: uuid() })),
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev) => {
+      const linked = loan.linkedSource;
+      if (linked && prev.loans.some((l) => l.linkedSource?.source === linked.source && l.linkedSource.id === linked.id)) return prev;
+      return { ...prev, loans: [...prev.loans, loan] };
+    });
+  }, []);
+
+  const closeLoan = useCallback((loanId: string) => {
+    const closedAt = new Date().toISOString();
+    setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId && !loan.closedAt ? { ...loan, closedAt } : loan) }));
+  }, []);
+
+  const replaceLoanSchedule = useCallback((loanId: string, schedule: LoanScheduleInput[]) => {
+    const today = toISODate(new Date());
+    const ids = schedule.map(() => uuid());
+    setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId ? preserveLoanSchedule(loan, schedule, today, ids) : loan) }));
+  }, []);
+
+  const editLoanInstallment = useCallback((loanId: string, rowId: string, row: LoanScheduleInput) => {
+    setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId ? updateLoanRow(loan, rowId, row) : loan) }));
+  }, []);
+
+  const payLoanInstallment = useCallback((loanId: string, rowId: string, actual: number) => {
+    const date = new Date();
+    const id = uuid();
+    setData((prev) => recordLoanPayment(prev, loanId, rowId, actual, date, id));
+  }, []);
+
+  const stopRegularReminder = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, transactions: prev.transactions.map((tx) => tx.id === id ? { ...tx, reminderDisabled: true } : tx) }));
   }, []);
 
   const futureExpenses = useMemo(() => {
@@ -632,6 +682,13 @@ export function useStore() {
     monthlyReports: data.monthlyReports,
     debts: data.debts,
     plannedExpenses: data.plannedExpenses,
+    loans: data.loans,
+    addLoan,
+    closeLoan,
+    replaceLoanSchedule,
+    editLoanInstallment,
+    payLoanInstallment,
+    stopRegularReminder,
     futureExpenses,
     balance,
     plannedTotal,

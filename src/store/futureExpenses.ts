@@ -1,12 +1,14 @@
-import type { PlannedExpense, StoredData, Transaction } from "../types";
+import { loanDate, nextLoanInstallment, recordLoanPayment } from "./loans.ts";
+import type { Loan, PlannedExpense, StoredData, Transaction } from "../types";
 import { daysInMonth, toISODate } from "../utils/format.ts";
 
 const NOTICE_DAYS = 10;
 const MS_PER_DAY = 86_400_000;
-type Source = "plan" | "transaction";
+type Source = "plan" | "transaction" | "loan";
 
 export interface FutureExpense {
   source: Source;
+  loanId?: string;
   id: string;
   title: string;
   amount: number;
@@ -32,7 +34,7 @@ function nextMonth(date: Date): Date {
 }
 
 function visible(
-  item: Pick<FutureExpense, "source" | "id" | "title" | "amount" | "categoryId" | "monthly">,
+  item: Pick<FutureExpense, "source" | "id" | "title" | "amount" | "categoryId" | "monthly" | "loanId">,
   dueDate: Date,
   today: Date,
 ): FutureExpense | null {
@@ -56,7 +58,7 @@ function fromPlan(plan: PlannedExpense, today: Date): FutureExpense | null {
 
 function fromTransaction(tx: Transaction, today: Date): FutureExpense | null {
   const day = tx.dueDay;
-  if (tx.type !== "expense" || tx.flag !== "regular" || tx.recurrencePeriod !== "monthly"
+  if (tx.reminderDisabled || tx.type !== "expense" || tx.flag !== "regular" || tx.recurrencePeriod !== "monthly"
     || day === undefined || !Number.isInteger(day) || day < 1 || day > 31) return null;
 
   // Старый шаблон создавался из уже проведённого расхода, а не из будущего плана.
@@ -67,19 +69,38 @@ function fromTransaction(tx: Transaction, today: Date): FutureExpense | null {
   return visible({ source: "transaction", id: tx.id, title: tx.comment, amount: tx.amount, categoryId: tx.categoryId, monthly: true }, due, today);
 }
 
-type ExpenseData = Pick<StoredData, "transactions" | "plannedExpenses">;
+type ExpenseData = Pick<StoredData, "transactions" | "plannedExpenses"> & { loans?: Loan[] };
+
+function fromLoan(loan: Loan, today: Date): FutureExpense | null {
+  const row = nextLoanInstallment(loan);
+  const due = row && loanDate(row.dueDate);
+  if (!row || !due) return null;
+  return visible({ source: "loan", loanId: loan.id, id: row.id, title: loan.title, amount: row.amount, categoryId: loan.categoryId, monthly: true }, due, today);
+}
+
+function isLinked(data: ExpenseData, source: "plan" | "transaction", id: string): boolean {
+  return data.loans?.some((loan) => loan.linkedSource?.source === source && loan.linkedSource.id === id) ?? false;
+}
 
 export function getFutureExpenses(data: ExpenseData, today: Date): FutureExpense[] {
   return [
-    ...data.plannedExpenses.map((p) => fromPlan(p, today)),
-    ...data.transactions.map((tx) => fromTransaction(tx, today)),
+    ...data.plannedExpenses.filter((p) => !isLinked(data, "plan", p.id)).map((p) => fromPlan(p, today)),
+    ...data.transactions.filter((tx) => !isLinked(data, "transaction", tx.id)).map((tx) => fromTransaction(tx, today)),
+    ...(data.loans ?? []).map((loan) => fromLoan(loan, today)),
   ].filter((item): item is FutureExpense => item !== null)
     .sort((a, b) => a.cycle.localeCompare(b.cycle));
 }
 
-type Target = Pick<FutureExpense, "source" | "id" | "cycle">;
+type Target = Pick<FutureExpense, "source" | "id" | "cycle" | "loanId">;
 
-export function recordFutureExpense<T extends ExpenseData>(data: T, target: Target, now: Date, expenseId: string): T {
+export function recordFutureExpense<T extends ExpenseData>(data: T, target: Target, now: Date, expenseId: string, actual?: number): T {
+  if (target.source === "loan") {
+    const loan = data.loans?.find((item) => item.id === target.loanId);
+    const current = loan && fromLoan(loan, now);
+    if (!loan || !current || current.id !== target.id || current.cycle !== target.cycle) return data;
+    return recordLoanPayment(data, loan.id, target.id, actual ?? current.amount, now, expenseId);
+  }
+  if (isLinked(data, target.source, target.id)) return data;
   const plan = target.source === "plan" ? data.plannedExpenses.find((p) => p.id === target.id) : undefined;
   const legacy = target.source === "transaction" ? data.transactions.find((t) => t.id === target.id) : undefined;
   const current = plan ? fromPlan(plan, now) : legacy ? fromTransaction(legacy, now) : null;

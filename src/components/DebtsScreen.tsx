@@ -23,10 +23,18 @@ import {
 } from "../utils/format";
 import { NumberPad } from "./NumberPad";
 import { Sheet } from "./Sheet";
+import { LoansScreen } from "./LoansScreen";
 
-export function DebtsScreen({ onClose }: { onClose: () => void }) {
+export function DebtsScreen({
+  onClose,
+  embedded = false,
+}: {
+  onClose: () => void;
+  embedded?: boolean;
+}) {
   const { debts, transactions, addDebt, toggleDebtPaid, repayDebt, deleteDebt } = useAppStore();
 
+  const [section, setSection] = useState<"debts" | "loans">("debts");
   const [adding, setAdding] = useState(false);
   const [direction, setDirection] = useState<DebtDirection>("owed_to_me");
   const [name, setName] = useState("");
@@ -139,8 +147,11 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[55] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col bg-bg">
-      <header className="flex items-center gap-3 px-5 pt-safe pb-3">
+    <div className={embedded
+      ? "flex min-w-0 flex-col"
+      : "fixed inset-0 z-[55] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col bg-bg"
+    }>
+      {!embedded && <header className="flex items-center gap-3 px-5 pt-safe pb-3">
         <button
           onClick={onClose}
           className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
@@ -152,9 +163,32 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
           Долги
         </h1>
         <span className="w-10" />
-      </header>
+      </header>}
+      <div className={embedded ? "pb-2" : "flex-1 overflow-y-auto px-5 pb-10 no-scrollbar"}>
+        <div
+          className="relative mb-4 grid grid-cols-2 rounded-full border border-line bg-surface p-1"
+          role="group"
+          aria-label="Долги и кредиты"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ transform: section === "loans" ? "translateX(100%)" : "translateX(0)" }}
+          />
+          {([["debts", "Долги"], ["loans", "Кредиты"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={section === id}
+              onClick={() => setSection(id)}
+              className={`relative z-10 h-10 rounded-full text-sm font-bold transition-colors ${section === id ? "text-on-accent" : "text-muted"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-10 no-scrollbar">
+        {section === "loans" ? <LoansScreen /> : <div className="space-y-5">
         {/* summary */}
         <div className="grid animate-rise grid-cols-2 gap-2.5">
           <div className="rounded-[22px] border border-line bg-surface p-4">
@@ -388,6 +422,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         )}
+        </div>}
       </div>
 
       {/* частичное погашение */}

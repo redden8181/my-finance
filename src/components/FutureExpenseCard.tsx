@@ -6,12 +6,12 @@ import { formatDateFull, formatDateShort, formatMoney, pluralize } from "../util
 import { parseLoanAmount } from "../store/loans";
 import { Sheet } from "./Sheet";
 
-const LEVEL_STYLES = {
-  none: { chip: "bg-surface2 text-muted", stripe: "bg-line" },
-  green: { chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300", stripe: "bg-emerald-500" },
-  yellow: { chip: "bg-amber-500/16 text-amber-600 dark:text-amber-300", stripe: "bg-amber-500" },
-  orange: { chip: "bg-orange-500/16 text-orange-600 dark:text-orange-300", stripe: "bg-orange-500" },
-  red: { chip: "bg-red-500/16 text-red-500 dark:text-red-300", stripe: "bg-red-500" },
+const URGENCY_FILL = {
+  none: "bg-line",
+  green: "bg-emerald-500",
+  yellow: "bg-amber-500",
+  orange: "bg-orange-500",
+  red: "bg-red-500",
 } as const;
 
 function dueLabel(daysUntil: number): string {
@@ -33,17 +33,16 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
   const cat = getCategoryById(item.categoryId);
   const title = item.title || cat?.name || "Платёж";
   const icon = cat?.icon || "🏷️";
-  const style = LEVEL_STYLES[item.level];
+  const fill = URGENCY_FILL[item.level];
   const due = item.dueDate.toISOString();
 
   return (
     <>
       <button
         onClick={() => { setOpen(true); setConfirmDelete(false); setActualText(String(item.amount).replace(".", ",")); }}
-        className="press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface p-4 pl-5 text-left"
+        className="press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
         style={{ animationDelay: `${Math.min(index, 6) * 55}ms` }}
       >
-        <span className={`absolute inset-y-0 left-0 w-1 ${style.stripe}`} />
         <span className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-xl">{icon}</span>
           <span className="min-w-0 flex-1">
@@ -57,15 +56,13 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
               </span>
             )}
           </span>
-          <span className={`max-w-[42%] shrink-0 rounded-full px-2.5 py-1 text-center text-[11px] leading-tight font-bold ${style.chip}`}>
+          <span className="max-w-[38%] shrink-0 text-right text-[11px] font-semibold leading-tight text-muted">
             {dueLabel(item.daysUntil)}
           </span>
         </span>
-        {item.monthly && (
-          <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-surface2">
-            <span className={`block h-full rounded-full ${style.stripe}`} style={{ width: `${item.progress * 100}%` }} />
-          </span>
-        )}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-surface2">
+          <span className={`block h-full rounded-full ${fill}`} style={{ width: `${item.progress * 100}%` }} />
+        </span>
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)}>

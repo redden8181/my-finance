@@ -71,6 +71,15 @@ export function formatMoney(amount: number, withSign = false): string {
   return `${amount < 0 ? "−" : ""}${formatted} ₽`;
 }
 
+/** Group the integer part of each operand, without rounding a work-in-progress amount. */
+export function formatAmountInput(input: string): string {
+  return input.replace(/\d+(?:[,.]\d*)?/g, (operand) => {
+    const [integer, fraction] = operand.split(/[,.]/);
+    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+    return fraction === undefined ? grouped : `${grouped},${fraction}`;
+  });
+}
+
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");

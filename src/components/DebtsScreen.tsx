@@ -17,6 +17,7 @@ import type { Debt, DebtDirection } from "../types";
 import { getDebtRemaining, getDebtRepaid } from "../store/useStore";
 import {
   evaluateExpression,
+  formatAmountInput,
   formatDateShort,
   formatMoney,
   pluralize,
@@ -131,15 +132,20 @@ export function DebtsScreen({
     });
   };
 
-  const submit = () => {
-    if (!canAdd || result === null) return;
-    addDebt({ direction, personName: name.trim(), amount: result, comment: comment.trim() });
+  const closeNewDebt = () => {
+    setDirection("owed_to_me");
     setName("");
     setExpr("");
     setComment("");
     setAdding(false);
     setPadVisible(true);
     setNameFocused(false);
+  };
+
+  const submit = () => {
+    if (!canAdd || result === null) return;
+    addDebt({ direction, personName: name.trim(), amount: result, comment: comment.trim() });
+    closeNewDebt();
   };
 
   const dayCount = (from: string, to?: string) => {
@@ -445,7 +451,7 @@ export function DebtsScreen({
                 repayExpr ? "text-ink" : "text-muted/40"
               }`}
             >
-              {repayExpr || "0"}
+              {formatAmountInput(repayExpr) || "0"}
               <span className="ml-1.5 text-[20px] text-muted">₽</span>
             </p>
 
@@ -501,7 +507,7 @@ export function DebtsScreen({
         <FullscreenForm label="Новый долг">
           <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
             <button
-              onClick={() => setAdding(false)}
+              onClick={closeNewDebt}
               className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
               aria-label="Закрыть"
             >
@@ -546,15 +552,15 @@ export function DebtsScreen({
           <div className="relative z-20 shrink-0 px-5 pt-5 pb-3 text-center">
             <button
               onClick={showPad}
-              className="mx-auto block"
+              className="mx-auto block max-w-full"
               aria-label="Показать клавиатуру"
             >
               <p
-                className={`min-h-13 font-display text-[40px] leading-none font-semibold tracking-tight ${
+                className={`min-h-13 font-display text-[40px] leading-none font-semibold tracking-tight [overflow-wrap:anywhere] ${
                   expr ? "text-ink" : "text-muted/40"
                 }`}
               >
-                {expr || "0"}
+                {formatAmountInput(expr) || "0"}
                 <span className="ml-1.5 text-[22px] text-muted">₽</span>
               </p>
             </button>

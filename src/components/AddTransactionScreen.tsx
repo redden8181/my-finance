@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import {
   evaluateExpression,
+  formatAmountInput,
   formatMoney,
   hasOperator,
   takeLastGrapheme,
@@ -100,7 +101,7 @@ export function AddTransactionScreen({
       }
       if (key === ",") {
         const parts = prev.split(/[÷×−+]/);
-        if (parts[parts.length - 1].includes(",")) return prev;
+        if (/[,.]/.test(parts[parts.length - 1])) return prev;
         if (prev === "" || /[÷×−+]/.test(prev.slice(-1))) return prev + "0,";
         return prev + ",";
       }
@@ -196,15 +197,15 @@ export function AddTransactionScreen({
       <div className="relative z-20 shrink-0 px-5 pt-5 pb-2 text-center">
         <button
           onClick={showPad}
-          className="mx-auto block"
+          className="mx-auto block max-w-full"
           aria-label="Показать клавиатуру"
         >
           <p
-            className={`min-h-13 font-display text-[40px] leading-none font-semibold tracking-tight ${
+            className={`min-h-13 font-display text-[40px] leading-none font-semibold tracking-tight [overflow-wrap:anywhere] ${
               expr ? "text-ink" : "text-muted/40"
             }`}
           >
-            {expr || "0"}
+            {formatAmountInput(expr) || "0"}
             <span className="ml-1.5 text-[22px] text-muted">₽</span>
           </p>
         </button>

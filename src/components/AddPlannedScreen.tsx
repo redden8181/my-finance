@@ -3,6 +3,7 @@ import { CalendarDays, Check, Plus, X } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import {
   evaluateExpression,
+  formatAmountInput,
   formatMoney,
   hasOperator,
   takeLastGrapheme,
@@ -120,7 +121,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
               expr ? "text-ink" : "text-muted/40"
             }`}
           >
-            {expr || "0"}
+            {formatAmountInput(expr) || "0"}
             <span className="ml-1.5 text-[22px] text-muted">₽</span>
           </p>
         </button>

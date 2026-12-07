@@ -129,6 +129,11 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Top-level tabs should paint without replaying the cards' entry motion. */
+#wallet-content .animate-rise {
+  animation: none;
+}
+
 input, textarea, select {
   font-size: 16px;
 }

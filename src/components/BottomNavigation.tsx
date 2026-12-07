@@ -40,7 +40,7 @@ export function BottomNavigation({
       type="button"
       onClick={() => onTab(id)}
       aria-current={tab === id ? "page" : undefined}
-      className={`press flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[19px] px-0.5 text-center text-[10px] leading-none font-bold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-accent min-[360px]:text-[11px] ${
+      className={`flex touch-manipulation min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[19px] px-0.5 text-center text-[10px] leading-none font-bold focus-visible:outline-2 focus-visible:outline-accent min-[360px]:text-[11px] ${
         tab === id ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-surface2/50"
       }`}
     >
@@ -66,7 +66,7 @@ export function BottomNavigation({
         className="fixed inset-x-0 z-40 mx-auto w-[calc(100%-1rem)] max-w-[410px]"
         style={{ bottom: "max(0.5rem, calc(env(safe-area-inset-bottom) + 0.125rem))" }}
       >
-        <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-center gap-0.5 rounded-[27px] border border-line bg-surface/94 p-1.5 shadow-[0_8px_34px_-14px_rgba(20,22,28,0.35)] backdrop-blur-xl">
+        <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-center gap-0.5 rounded-[27px] border border-line bg-surface p-1.5 shadow-[0_8px_34px_-14px_rgba(20,22,28,0.35)]">
           {tabs.slice(0, 2).map(renderTab)}
           <button
             type="button"

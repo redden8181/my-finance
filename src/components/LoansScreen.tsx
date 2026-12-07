@@ -233,7 +233,7 @@ export function LoansScreen() {
   const dismiss = () => setAction(null);
 
   return (
-    <section aria-label="Кредиты" className="animate-fade space-y-4">
+    <section aria-label="Кредиты" className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setAction({ kind: "new", pdf: false })} className={loanPrimary}>
           <Plus size={17} aria-hidden="true" /> Новый кредит

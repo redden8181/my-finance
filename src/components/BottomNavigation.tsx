@@ -56,6 +56,11 @@ export function BottomNavigation({
 
   return (
     <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] mx-auto h-[calc(7.25rem+env(safe-area-inset-bottom))] w-full max-w-[430px]"
+        style={{ background: "linear-gradient(to bottom, transparent, var(--bg) 4rem)" }}
+      />
       <nav
         aria-label="Основная навигация"
         className="fixed inset-x-0 z-40 mx-auto w-[calc(100%-1rem)] max-w-[410px]"

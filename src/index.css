@@ -205,3 +205,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .wallet-fullscreen .wallet-pad-key {
   height: clamp(2.5rem, calc(var(--wallet-visible-height, 100dvh) * 0.095), 3.5rem);
 }
+
+/* iOS can expose the area below VisualViewport through its translucent keyboard.
+   Keep the underlying app laid out (and its scroll position) but never paint it. */
+html[data-wallet-fullscreen-active],
+html[data-wallet-fullscreen-active] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html[data-wallet-fullscreen-active] #root {
+  visibility: hidden;
+}

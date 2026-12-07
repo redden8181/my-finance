@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
-  ArrowUp, ArrowDown, ChartNoAxesColumn, House, Plus, Settings, Wallet,
+  ArrowUpRight, ArrowDownRight, ChartNoAxesColumn, House, Plus, Settings, Wallet,
 } from "lucide-react";
 import type { TransactionType } from "../types";
-import { Sheet } from "./Sheet";
 
 export type WalletTab = "home" | "debts" | "analytics" | "settings";
 
@@ -22,14 +21,20 @@ export function BottomNavigation({
   onNewTransaction: (type: TransactionType) => void;
 }) {
   const [menu, setMenu] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const expenseButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (menu) expenseButton.current?.focus({ preventScroll: true });
-  }, [menu]);
+  const openMenu = () => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setMenu(true);
+    expenseButton.current?.focus({ preventScroll: true });
+  };
 
   const dismiss = () => {
+    dialogRef.current?.close();
     setMenu(false);
     addButton.current?.focus({ preventScroll: true });
   };
@@ -50,6 +55,7 @@ export function BottomNavigation({
   );
 
   const choose = (type: TransactionType) => {
+    dialogRef.current?.close();
     setMenu(false);
     onNewTransaction(type);
   };
@@ -71,7 +77,7 @@ export function BottomNavigation({
           <button
             type="button"
             ref={addButton}
-            onClick={() => setMenu(true)}
+            onClick={openMenu}
             aria-label="Добавить операцию"
             aria-haspopup="dialog"
             aria-expanded={menu}
@@ -83,23 +89,34 @@ export function BottomNavigation({
         </div>
       </nav>
 
-      <Sheet open={menu} onClose={dismiss}>
-        <section role="dialog" aria-modal="true" aria-labelledby="new-operation-heading" className="px-5 pb-12">
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="new-operation-heading"
+        onCancel={(event) => {
+          event.preventDefault();
+          dismiss();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dismiss();
+        }}
+        className="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[360px] overflow-y-auto rounded-[26px] border border-line bg-surface p-0 text-ink shadow-2xl open:animate-pop backdrop:bg-[var(--sheet-scrim)] backdrop:backdrop-blur-sm"
+      >
+        <div className="p-5">
           <h2 id="new-operation-heading" className="mb-4 text-center font-display text-[17px] font-semibold">
             Новая операция
           </h2>
           <div className="grid grid-cols-2 gap-3">
             <button ref={expenseButton} type="button" onClick={() => choose("expense")} className="press flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-expense-soft px-1 text-sm font-bold text-expense">
-              <ArrowDown aria-hidden="true" size={20} strokeWidth={2.5} />
+              <ArrowDownRight aria-hidden="true" size={20} strokeWidth={2.5} />
               Расход
             </button>
             <button type="button" onClick={() => choose("income")} className="press flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-income-soft px-1 text-sm font-bold text-income">
-              <ArrowUp aria-hidden="true" size={20} strokeWidth={2.5} />
+              <ArrowUpRight aria-hidden="true" size={20} strokeWidth={2.5} />
               Доход
             </button>
           </div>
-        </section>
-      </Sheet>
+        </div>
+      </dialog>
     </>
   );
 }

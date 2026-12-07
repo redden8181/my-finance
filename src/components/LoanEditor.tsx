@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { loanDate, parseLoanAmount } from "../store/loans";
@@ -15,6 +15,25 @@ export const loanField = "min-h-12 w-full min-w-0 rounded-2xl border border-line
 const loanDateInput = `${loanField} block max-w-full appearance-none text-left [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-date-and-time-value]:text-left`;
 export const loanPrimary = "press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-3 py-2 text-sm font-bold text-on-accent disabled:opacity-45";
 export const loanSecondary = "press flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-sm font-bold text-ink disabled:opacity-45";
+
+const loanDateFormat = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+
+function LoanDateInput({ value, ...props }: Omit<ComponentPropsWithoutRef<"input">, "type" | "value" | "className"> & { value: string }) {
+  const date = loanDate(value);
+  return (
+    <span className="group relative block min-w-0">
+      {/* iOS positions the native date text differently from a text input.
+          Keep the native control tappable and center only its visible value. */}
+      <span
+        aria-hidden="true"
+        className={`${loanField} pointer-events-none hidden items-center leading-normal supports-[-webkit-touch-callout:none]:flex group-focus-within:border-accent ${date ? "" : "text-muted"}`}
+      >
+        {date ? loanDateFormat.format(date) : "Выбрать дату"}
+      </span>
+      <input {...props} type="date" value={value} className={`${loanDateInput} supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:inset-0 supports-[-webkit-touch-callout:none]:h-full supports-[-webkit-touch-callout:none]:opacity-0`} />
+    </span>
+  );
+}
 
 function asDraftRows(rows: PdfDraftRow[], getKey: () => number): Row[] {
   return rows.map(({ dueDate, amount }) => ({ key: getKey(), dueDate, amount: amount === null ? "" : String(amount).replace(".", ",") }));
@@ -280,7 +299,7 @@ export function LoanEditor({
               <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <label className="block min-w-0 space-y-1">
                   <span className="block text-xs font-medium text-muted">Дата</span>
-                  <input aria-label={`Дата платежа ${index + 1}`} type="date" value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} className={loanDateInput} />
+                  <LoanDateInput aria-label={`Дата платежа ${index + 1}`} value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} />
                 </label>
                 <label className="block min-w-0 space-y-1">
                   <span className="block text-xs font-medium text-muted">Сумма, ₽</span>
@@ -315,7 +334,7 @@ export function LoanDateField({ value, onChange }: { value: string; onChange: (d
   return (
     <label className="block space-y-1.5">
       <span className="flex items-center gap-1.5 text-sm font-bold"><CalendarDays size={15} aria-hidden="true" /> Дата взноса</span>
-      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className={loanDateInput} />
+      <LoanDateInput value={value} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

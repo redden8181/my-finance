@@ -20,11 +20,11 @@ import {
   getMonthStats,
 } from "../store/useStore";
 import type { Transaction } from "../types";
-import { formatDayLabel, formatMoney, toISODate } from "../utils/format";
-import { currentWeekTransactions } from "../store/transactionHistory";
+import { formatMoney, toISODate } from "../utils/format";
+import { currentWeekTransactions, groupTransactionsByDate } from "../store/transactionHistory";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { Sparkline } from "./Sparkline";
-import { TransactionItem } from "./TransactionItem";
+import { TransactionDayGroups } from "./TransactionDayGroups";
 
 export function HomeScreen({
   onEdit,
@@ -67,17 +67,7 @@ export function HomeScreen({
   const today = toISODate(now);
   const grouped = useMemo(() => {
     const [year, month, day] = today.split("-").map(Number);
-    const sorted = currentWeekTransactions(transactions, new Date(year, month - 1, day)).sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
-    const map = new Map<string, Transaction[]>();
-    for (const tx of sorted) {
-      const key = toISODate(new Date(tx.date));
-      const list = map.get(key);
-      if (list) list.push(tx);
-      else map.set(key, [tx]);
-    }
-    return [...map.entries()];
+    return groupTransactionsByDate(currentWeekTransactions(transactions, new Date(year, month - 1, day)));
   }, [transactions, today]);
 
   const isEmpty = transactions.length === 0;
@@ -272,37 +262,7 @@ export function HomeScreen({
             За последние 7 дней операций не было.
           </p>
         ) : (
-          <div className="space-y-4">
-            {grouped.map(([day, txs]) => {
-              const dayNet = txs.reduce(
-                (s, t) => s + (t.type === "income" ? t.amount : -t.amount),
-                0
-              );
-              return (
-                <div key={day}>
-                  <div className="mb-1.5 flex items-baseline justify-between px-1.5">
-                    <p className="text-[12px] font-bold text-muted">
-                      {formatDayLabel(txs[0].date)}
-                    </p>
-                    {dayNet !== 0 && (
-                      <p
-                        className={`text-[11px] font-bold tabular-nums ${
-                          dayNet > 0 ? "text-income" : "text-expense"
-                        }`}
-                      >
-                        {formatMoney(dayNet, true)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
-                    {txs.map((tx) => (
-                      <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <TransactionDayGroups groups={grouped} onEdit={onEdit} relative />
         )}
         <button type="button" onClick={onOpenHistory}
           className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">

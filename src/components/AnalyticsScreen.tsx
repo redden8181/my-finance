@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { ChartPie, ChevronLeft, ChevronRight, FileBarChart, History } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
+import { groupTransactionsByDate } from "../store/transactionHistory";
 import { getMonthStats } from "../store/useStore";
 import type { Transaction } from "../types";
 import { formatMoney, MONTH_NAMES } from "../utils/format";
 import { ReportsScreen } from "./ReportsScreen";
-import { TransactionItem } from "./TransactionItem";
+import { TransactionDayGroups } from "./TransactionDayGroups";
 
 type Mode = "all" | "expense" | "income";
 
@@ -68,9 +69,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [subTab, setSubTab] = useState<"overview" | "reports" | "history">(initialView);
   const [historyLimit, setHistoryLimit] = useState(30);
-  const history = useMemo(() => [...transactions].sort(
-    (a, b) => Date.parse(b.date) - Date.parse(a.date)
-  ), [transactions]);
+  const history = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
   const [mode, setMode] = useState<Mode>("all");
 
   const isCurrentMonth = cursor.year === now.getFullYear() && cursor.month === now.getMonth();
@@ -84,6 +83,8 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
     () => getMonthStats(transactions, cursor.year, cursor.month),
     [transactions, cursor]
   );
+
+  const monthlyGroups = useMemo(() => groupTransactionsByDate(stats.list), [stats.list]);
 
   const categoryRows = useMemo(() => {
     // Группировка по паре «категория + тип», чтобы долги
@@ -180,11 +181,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
         <section aria-labelledby="analytics-history" className="space-y-2.5">
           <h2 id="analytics-history" className="px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">История операций</h2>
           {history.length ? (
-            <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
-              {history.slice(0, historyLimit).map((tx) => (
-                <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} showDate />
-              ))}
-            </div>
+            <TransactionDayGroups groups={history.slice(0, historyLimit)} onEdit={onEdit} />
           ) : (
             <p className="rounded-[22px] border border-line bg-surface px-4 py-4 text-sm font-medium text-muted">Операций пока нет.</p>
           )}
@@ -365,13 +362,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
               <h2 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
                 Операции месяца
               </h2>
-              <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
-                {[...stats.list]
-                  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                  .map((tx) => (
-                    <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} showDate />
-                  ))}
-              </div>
+              <TransactionDayGroups groups={monthlyGroups} onEdit={onEdit} />
             </section>
           )}
         </>

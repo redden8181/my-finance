@@ -12,7 +12,8 @@ import type {
   TransactionFlag,
   TransactionType,
 } from "../types";
-import { daysInMonth, monthKeyOf } from "../utils/format";
+import { monthKeyOf, toISODate } from "../utils/format";
+import { getFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
 
 const STORAGE_KEY = "koshelek_app_data";
 
@@ -172,54 +173,6 @@ export function getBalanceSeries(transactions: Transaction[], days = 30): number
   return series;
 }
 
-export interface Reminder {
-  tx: Transaction;
-  dueDate: Date;
-  daysUntil: number;
-  level: "green" | "yellow" | "orange" | "red";
-  progress: number;
-}
-
-function computeMonthlyReminder(tx: Transaction, today: Date): Reminder | null {
-  if (
-    tx.type !== "expense" ||
-    tx.flag !== "regular" ||
-    tx.recurrencePeriod !== "monthly" ||
-    typeof tx.dueDay !== "number"
-  ) {
-    return null;
-  }
-
-  // Исходная трата уже оплачивает свой месяц. Для раннего платежа из
-  // напоминания учитываем месяц срока, а не месяц фактической оплаты.
-  const paidCycle = new Date(tx.lastPaidDueDate ?? tx.lastPaidAt ?? tx.date);
-  const firstUnpaidMonth = new Date(paidCycle.getFullYear(), paidCycle.getMonth() + 1, 1);
-  const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-  const dueMonth = firstUnpaidMonth > currentMonth ? firstUnpaidMonth : currentMonth;
-  const year = dueMonth.getFullYear();
-  const month = dueMonth.getMonth();
-  const dueDate = new Date(year, month, Math.min(tx.dueDay, daysInMonth(year, month)));
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const daysUntil = Math.round((dueDate.getTime() - todayStart.getTime()) / 86400000);
-  if (daysUntil > 10) return null;
-
-  return {
-    tx,
-    dueDate,
-    daysUntil,
-    level: daysUntil < 0 ? "red" : daysUntil <= 2 ? "orange" : daysUntil <= 5 ? "yellow" : "green",
-    progress: Math.min(1, Math.max(0, (10 - daysUntil) / 10)),
-  };
-}
-
-export function computeReminders(transactions: Transaction[]): Reminder[] {
-  const today = new Date();
-  return transactions
-    .map((tx) => computeMonthlyReminder(tx, today))
-    .filter((reminder): reminder is Reminder => reminder !== null)
-    .sort((a, b) => a.daysUntil - b.daysUntil);
-}
-
 /** Сколько уже возвращено по долгу — считаем по связанным транзакциям */
 export function getDebtRepaid(debtId: string, transactions: Transaction[]): number {
   return transactions
@@ -231,34 +184,6 @@ export function getDebtRepaid(debtId: string, transactions: Transaction[]): numb
 export function getDebtRemaining(debt: Debt, transactions: Transaction[]): number {
   const remaining = debt.amount - getDebtRepaid(debt.id, transactions);
   return Math.max(0, Math.round(remaining * 100) / 100);
-}
-
-export interface PlannedView {
-  item: PlannedExpense;
-  dueDate: Date;
-  daysUntil: number;
-  level: "green" | "yellow" | "orange" | "red";
-}
-
-/** Запланированные траты, отсортированные по сроку */
-export function computePlanned(planned: PlannedExpense[]): PlannedView[] {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-  return planned
-    .map((item) => {
-      const dueDate = new Date(item.dueDate);
-      const dayStart = new Date(
-        dueDate.getFullYear(),
-        dueDate.getMonth(),
-        dueDate.getDate()
-      ).getTime();
-      const daysUntil = Math.round((dayStart - todayStart) / 86400000);
-      const level =
-        daysUntil < 0 ? "red" : daysUntil <= 2 ? "orange" : daysUntil <= 5 ? "yellow" : "green";
-      return { item, dueDate, daysUntil, level } as PlannedView;
-    })
-    .sort((a, b) => a.daysUntil - b.daysUntil);
 }
 
 /** Топ частых комбинаций категория+сумма из истории расходов */
@@ -330,6 +255,19 @@ function buildReport(
 
 export function useStore() {
   const [data, setData] = useState<StoredData>(loadData);
+  const [today, setToday] = useState(() => toISODate(new Date()));
+
+  useEffect(() => {
+    const refresh = () => setToday(toISODate(new Date()));
+    const interval = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -413,38 +351,6 @@ export function useStore() {
   }, []);
 
   /** Подтверждение оплаты регулярного платежа из напоминания */
-  const payReminder = useCallback((templateId: string, dueDate: Date) => {
-    setData((prev) => {
-      const template = prev.transactions.find((t) => t.id === templateId);
-      if (!template) return prev;
-      const today = new Date();
-      const reminder = computeMonthlyReminder(template, today);
-      if (!reminder || reminder.dueDate.getTime() !== dueDate.getTime()) return prev;
-      const now = today.toISOString();
-      const payment: Transaction = {
-        id: uuid(),
-        type: "expense",
-        amount: template.amount,
-        categoryId: template.categoryId,
-        comment: template.comment,
-        date: now,
-        flag: "regular",
-        recurrencePeriod: template.recurrencePeriod,
-        createdAt: now,
-      };
-      return {
-        ...prev,
-        transactions: prev.transactions
-          .map((t) =>
-            t.id === templateId
-              ? { ...t, lastPaidAt: now, lastPaidDueDate: dueDate.toISOString() }
-              : t
-          )
-          .concat(payment),
-      };
-    });
-  }, []);
-
   /* --- categories --- */
 
   const addCategory = useCallback((cat: Omit<Category, "id">) => {
@@ -492,7 +398,7 @@ export function useStore() {
   /* --- запланированные траты (разовые) --- */
 
   const addPlannedExpense = useCallback(
-    (planned: { title: string; amount: number; categoryId: string; dueDate: string }) => {
+    (planned: Omit<PlannedExpense, "id" | "createdAt" | "lastPaidDueDate">) => {
       const full: PlannedExpense = {
         ...planned,
         id: uuid(),
@@ -503,30 +409,6 @@ export function useStore() {
     },
     []
   );
-
-  /** Подтверждение траты: создаётся расход, план убирается из списка */
-  const completePlannedExpense = useCallback((id: string) => {
-    setData((prev) => {
-      const planned = prev.plannedExpenses.find((p) => p.id === id);
-      if (!planned) return prev;
-      const now = new Date().toISOString();
-      const tx: Transaction = {
-        id: uuid(),
-        type: "expense",
-        amount: planned.amount,
-        categoryId: planned.categoryId,
-        comment: planned.title,
-        date: now,
-        flag: "planned",
-        createdAt: now,
-      };
-      return {
-        ...prev,
-        transactions: [...prev.transactions, tx],
-        plannedExpenses: prev.plannedExpenses.filter((p) => p.id !== id),
-      };
-    });
-  }, []);
 
   const deletePlannedExpense = useCallback((id: string) => {
     setData((prev) => ({
@@ -730,13 +612,18 @@ export function useStore() {
     [data.categories]
   );
 
-  const reminders = useMemo(() => computeReminders(data.transactions), [data.transactions]);
+  const confirmFutureExpense = useCallback((target: Pick<FutureExpense, "source" | "id" | "cycle">) => {
+    const now = new Date();
+    const id = uuid();
+    setData((prev) => recordFutureExpense(prev, target, now, id));
+  }, []);
+
+  const futureExpenses = useMemo(() => {
+    const [year, month, day] = today.split("-").map(Number);
+    return getFutureExpenses(data, new Date(year, month - 1, day, 12));
+  }, [data, today]);
   const balance = useMemo(() => getBalance(data.transactions), [data.transactions]);
-  const planned = useMemo(() => computePlanned(data.plannedExpenses), [data.plannedExpenses]);
-  const plannedTotal = useMemo(
-    () => data.plannedExpenses.reduce((sum, p) => sum + p.amount, 0),
-    [data.plannedExpenses]
-  );
+  const plannedTotal = futureExpenses.reduce((sum, item) => sum + item.amount, 0);
 
   return {
     transactions: data.transactions,
@@ -745,18 +632,16 @@ export function useStore() {
     monthlyReports: data.monthlyReports,
     debts: data.debts,
     plannedExpenses: data.plannedExpenses,
-    reminders,
+    futureExpenses,
     balance,
-    planned,
     plannedTotal,
     addPlannedExpense,
-    completePlannedExpense,
+    confirmFutureExpense,
     deletePlannedExpense,
     addTransaction,
     updateTransaction,
     deleteTransaction,
     adjustBalance,
-    payReminder,
     addCategory,
     updateCategory,
     deleteCategory,

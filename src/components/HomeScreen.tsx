@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
-  BellRing,
   ChevronRight,
   Coins,
   HandCoins,
@@ -22,8 +21,7 @@ import {
 } from "../store/useStore";
 import type { Transaction } from "../types";
 import { formatDayLabel, formatMoney, toISODate } from "../utils/format";
-import { PlannedCard } from "./PlannedCard";
-import { ReminderCard } from "./ReminderCard";
+import { FutureExpenseCard } from "./FutureExpenseCard";
 import { Sparkline } from "./Sparkline";
 import { TransactionItem } from "./TransactionItem";
 
@@ -36,7 +34,7 @@ export function HomeScreen({
   onOpenDebts: () => void;
   onAddPlanned: () => void;
 }) {
-  const { transactions, balance, reminders, debts, planned, plannedTotal } = useAppStore();
+  const { transactions, balance, futureExpenses, debts, plannedTotal } = useAppStore();
 
   const now = new Date();
   const monthStats = useMemo(
@@ -177,7 +175,7 @@ export function HomeScreen({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-medium text-muted">
                 <Target size={14} />
-                Запланированные траты
+                Будущие траты
               </span>
               <span className="font-bold text-accent-ink tabular-nums">
                 {formatMoney(plannedTotal)}
@@ -187,60 +185,34 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* ---- Запланированные траты ---- */}
-      <section className="animate-rise" style={{ animationDelay: delay() }}>
+      <section aria-labelledby="future-expenses" className="animate-rise" style={{ animationDelay: delay() }}>
         <div className="mb-2.5 flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
+          <h2 id="future-expenses" className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
             <Target size={13} />
-            Планы
+            Будущие траты
           </h2>
           <button
             onClick={onAddPlanned}
-            className="press flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-accent-ink"
+            aria-label="Добавить будущую трату"
+            className="press flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-accent-ink"
           >
-            <Plus size={12} strokeWidth={3} />
-            Запланировать
+            <Plus size={13} strokeWidth={3} />
+            Добавить
           </button>
         </div>
 
-        {planned.length === 0 ? (
-          <button
-            onClick={onAddPlanned}
-            className="press flex w-full items-center gap-3 rounded-[22px] border border-dashed border-line bg-surface/40 p-4 text-left"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft">
-              <Target size={20} className="text-accent-ink" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-bold">Запланировать трату</span>
-              <span className="mt-0.5 block text-xs font-medium text-muted">
-                Отложите деньги заранее — напомним к сроку
-              </span>
-            </span>
-          </button>
+        {futureExpenses.length === 0 ? (
+          <p className="rounded-[22px] border border-dashed border-line bg-surface/40 p-4 text-sm font-medium text-muted">
+            Пока нет трат к оплате. Ежемесячные платежи появятся за 10 дней до срока.
+          </p>
         ) : (
           <div className="space-y-2.5">
-            {planned.map((p, i) => (
-              <PlannedCard key={p.item.id} view={p} index={i} />
+            {futureExpenses.map((item, index) => (
+              <FutureExpenseCard key={`${item.source}:${item.id}:${item.cycle}`} item={item} index={index} />
             ))}
           </div>
         )}
       </section>
-
-      {/* ---- Напоминания ---- */}
-      {reminders.length > 0 && (
-        <section className="animate-rise" style={{ animationDelay: delay() }}>
-          <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-            <BellRing size={13} />
-            Напоминания
-          </h2>
-          <div className="space-y-2.5">
-            {reminders.map((r, i) => (
-              <ReminderCard key={r.tx.id} reminder={r} index={i} />
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* ---- Долги ---- */}
       <section className="animate-rise" style={{ animationDelay: delay() }}>

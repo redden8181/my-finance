@@ -42,7 +42,7 @@ export interface Debt {
 }
 
 /**
- * Разовая запланированная трата.
+ * Будущая трата: разовая или ежемесячная.
  * Баланс не меняет: это только напоминание отложить деньги.
  * Расход создаётся в момент подтверждения.
  */
@@ -51,8 +51,11 @@ export interface PlannedExpense {
   title: string;
   amount: number;
   categoryId: string;
-  dueDate: string; // ISO — когда планируется потратить
+  dueDate: string; // ISO — дата первой траты
   createdAt: string;
+  repeat?: "monthly";
+  dueDay?: number; // исходный день, даже если следующий месяц короче
+  lastPaidDueDate?: string;
 }
 
 export interface MonthlyReport {

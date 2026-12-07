@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { getFutureExpenses, recordFutureExpense } from "../src/store/futureExpenses.ts";
+
+const day = (month, date, year = 2026) => new Date(year, month - 1, date, 12);
+const basePlan = (id, dueDate) => ({
+  id, dueDate: dueDate.toISOString(), title: id, amount: 1500, categoryId: "cat-other-out",
+});
+const plan = (id, dueDate) => ({ ...basePlan(id, dueDate), repeat: "monthly", dueDay: dueDate.getDate() });
+const legacy = {
+  id: "legacy", date: day(11, 10).toISOString(), type: "expense", flag: "regular",
+  recurrencePeriod: "monthly", dueDay: 10, comment: "Кредит", categoryId: "cat-other-out", amount: 9000,
+};
+
+test("one list is sorted across both sources; only monthly items wait for the ten-day window", () => {
+  const data = {
+    transactions: [legacy],
+    plannedExpenses: [basePlan("Стрижка", day(12, 12)), plan("Интернет", day(12, 5)), basePlan("Далёкий план", day(12, 30))],
+  };
+  assert.deepEqual(getFutureExpenses(data, day(11, 29)).map((x) => x.title), ["Интернет", "Стрижка", "Далёкий план"]);
+  assert.deepEqual(getFutureExpenses(data, day(11, 30)).map((x) => x.title), ["Интернет", "Кредит", "Стрижка", "Далёкий план"]);
+  assert.equal(getFutureExpenses(data, day(12, 11))[1].level, "red");
+});
+
+test("old monthly payment is idempotent after repeated taps and a saved-data reload", () => {
+  const data = { transactions: [legacy], plannedExpenses: [] };
+  const now = day(11, 30);
+  const [december] = getFutureExpenses(data, now);
+  assert.equal(december.cycle, "2026-12-10");
+  const paid = recordFutureExpense(data, december, now, "payment-1");
+  const reloaded = JSON.parse(JSON.stringify(paid));
+  assert.equal(reloaded.transactions.length, 2);
+  assert.equal(recordFutureExpense(reloaded, december, now, "duplicate"), reloaded);
+  assert.deepEqual(getFutureExpenses(reloaded, now), []);
+  assert.deepEqual(getFutureExpenses(reloaded, day(12, 30)), []);
+  assert.equal(getFutureExpenses(reloaded, day(12, 31))[0].cycle, "2027-01-10");
+  assert.equal(recordFutureExpense(reloaded, december, day(12, 31), "stale"), reloaded);
+});
+
+test("monthly planning does not record an expense up front and preserves the 31st after February", () => {
+  const data = { transactions: [], plannedExpenses: [plan("Кредит", day(1, 31))] };
+  assert.deepEqual(getFutureExpenses(data, day(1, 20)), []);
+  const [january] = getFutureExpenses(data, day(1, 21));
+  assert.equal(data.transactions.length, 0);
+  const paid = recordFutureExpense(data, january, day(1, 21), "paid-jan");
+  assert.equal(paid.transactions[0].amount, 1500);
+  assert.equal(paid.transactions[0].flag, "regular");
+  assert.deepEqual(getFutureExpenses(paid, day(2, 17)), []);
+  const [february] = getFutureExpenses(paid, day(2, 18));
+  assert.equal(february.cycle, "2026-02-28");
+  const afterFebruary = recordFutureExpense(paid, february, day(2, 18), "paid-feb");
+  assert.equal(getFutureExpenses(afterFebruary, day(3, 21))[0].cycle, "2026-03-31");
+});
+
+test("a one-off is removed from plans and recorded once", () => {
+  const now = day(12, 7);
+  const data = { transactions: [], plannedExpenses: [basePlan("Стрижка", day(12, 12))] };
+  const [item] = getFutureExpenses(data, now);
+  const paid = recordFutureExpense(data, item, now, "one");
+  assert.deepEqual(paid.plannedExpenses, []);
+  assert.equal(paid.transactions.length, 1);
+  assert.equal(paid.transactions[0].flag, "planned");
+  assert.equal(recordFutureExpense(paid, item, now, "duplicate"), paid);
+});

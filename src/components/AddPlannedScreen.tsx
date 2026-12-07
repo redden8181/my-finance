@@ -29,6 +29,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
   const [expr, setExpr] = useState("");
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [monthly, setMonthly] = useState(false);
   const [dateVal, setDateVal] = useState(isoFromDays(7));
   const [padVisible, setPadVisible] = useState(true);
   const [creatingCat, setCreatingCat] = useState(false);
@@ -38,7 +39,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
 
   const categories = getCategoriesByType("expense");
   const result = useMemo(() => evaluateExpression(expr), [expr]);
-  const valid = result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId);
+  const valid = result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId) && dateVal >= toISODate(new Date());
 
   const handleKey = (key: string) => {
     setExpr((prev) => {
@@ -89,6 +90,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
       amount: result,
       categoryId,
       dueDate: new Date(y, m - 1, d, 12, 0, 0).toISOString(),
+      ...(monthly ? { repeat: "monthly", dueDay: d } : {}),
     });
     onClose();
   };
@@ -104,7 +106,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           <X size={19} />
         </button>
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
-          Планирую трату
+          Будущая трата
         </h1>
         <span className="w-10" />
       </header>
@@ -140,10 +142,25 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
             className="h-12.5 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-muted focus:border-accent"
           />
 
+          <div role="group" aria-label="Повтор траты" className="grid grid-cols-2 gap-2">
+            {([false, true] as const).map((repeat) => (
+              <button
+                key={String(repeat)}
+                aria-pressed={monthly === repeat}
+                onClick={() => setMonthly(repeat)}
+                className={`press min-h-11 rounded-2xl border text-sm font-bold ${monthly === repeat
+                  ? "border-accent bg-accent-soft text-accent-ink"
+                  : "border-line bg-surface text-muted"}`}
+              >
+                {repeat ? "Каждый месяц" : "Один раз"}
+              </button>
+            ))}
+          </div>
+
           {/* срок */}
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-              Когда планируете
+              {monthly ? "Дата первого платежа" : "Когда планируете"}
             </p>
             <div className="flex items-center gap-2">
               {QUICK_DAYS.map((q) => {
@@ -173,6 +190,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                 <CalendarDays size={16} />
                 <input
                   type="date"
+                  aria-label={monthly ? "Дата первого платежа" : "Дата траты"}
                   value={dateVal}
                   min={toISODate(new Date())}
                   onFocus={() => setPadVisible(false)}
@@ -181,6 +199,9 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                 />
               </label>
             </div>
+            <p className="mt-2 text-xs font-medium text-muted">
+              {new Intl.DateTimeFormat("ru-RU", { dateStyle: "long" }).format(new Date(`${dateVal}T12:00:00`))}
+            </p>
           </div>
 
           {/* категория */}
@@ -265,8 +286,8 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           </div>
 
           <p className="rounded-xl bg-surface2/60 px-3 py-2.5 text-[11px] leading-relaxed font-medium text-muted">
-            Баланс не изменится — это напоминание отложить деньги. Расход создастся, когда
-            отметите трату выполненной.
+            {monthly ? "Платёж появится за 10 дней до срока. " : ""}
+            Баланс изменится только после подтверждения расхода.
           </p>
         </div>
 

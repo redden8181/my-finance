@@ -106,21 +106,19 @@ function AppShell() {
 
       <main
         id="wallet-content"
-        className="relative z-10 flex-1 pt-2"
+        className={`relative z-10 flex-1 pt-2 ${tab === "settings" ? "" : "px-5"}`}
         style={tab === "debts" || tab === "settings" ? { paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" } : undefined}
       >
         {tab === "home" && (
-          <div className="px-5">
-            <HomeScreen
-              onEdit={openEdit}
-              onOpenDebts={() => openTab("debts")}
-              onOpenHistory={() => openTab("analytics", true)}
-              onAddPlanned={() => setOverlay("planned")}
-            />
-          </div>
+          <HomeScreen
+            onEdit={openEdit}
+            onOpenDebts={() => openTab("debts")}
+            onOpenHistory={() => openTab("analytics", true)}
+            onAddPlanned={() => setOverlay("planned")}
+          />
         )}
         {tab === "analytics" && (
-          <div className="px-5"><AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} /></div>
+          <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} />
         )}
         {tab === "debts" && <DebtsScreen embedded onClose={() => openTab("home")} />}
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}

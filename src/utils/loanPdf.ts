@@ -5,15 +5,24 @@ export interface LoanPdfRow {
   amount: number;
 }
 
+export interface LoanPdfDraftRow {
+  dueDate: string;
+  amount: number | null;
+}
+
+export const LOAN_PDF_DATES_ONLY = "dates-only";
+
 export interface LoanPdfColumn {
   id: string;
   label: string;
   rowCount: number;
-  rows: LoanPdfRow[];
+  rows: LoanPdfDraftRow[];
+  missingCount: number;
 }
 
 export interface LoanPdfPreview {
   columns: LoanPdfColumn[];
+  dates: string[];
   suggestedColumnId: string | null;
   warnings: string[];
   rowCount: number;
@@ -37,6 +46,7 @@ interface PaymentLine {
   origin: number;
   amounts: Cell[];
   headings: Map<Cell, string>;
+  hasDateHeading: boolean;
 }
 
 const totalHeading = /итого(?:\s+к\s+оплате)?|общая\s+сумма|(?:полная|общая)\s+сумма|сумма\s+(?:ежемесячного\s+)?плат[её]жа|(?:ежемесячный|общий|аннуитетный|плановый|регулярный)\s+плат[её]ж|payment\s+amount|total\s+(?:payment|amount)/iu;
@@ -142,9 +152,9 @@ function readPage(items: readonly unknown[]): PaymentLine[] {
     if (dateIndex < 0 || !row.slice(0, dateIndex).every((cell) => /^\d{1,4}[.)]?$/.test(cell.text))) return;
     const date = row[dateIndex];
     const afterDate = row.slice(dateIndex + 1);
-    // Keep an apparent but incomplete line, so a missing amount can't silently
-    // remove an installment from an otherwise valid selected column.
-    if (!afterDate.length && payments.length === 0 && dateIndex === 0) return;
+    const hasDateHeading = rows.slice(Math.max(0, i - 9), i).some((line) => line.some((cell) =>
+      /^(?:дата(?:\s+плат[её]жа)?|date)$/iu.test(cell.text)
+      && Math.abs(center(cell) - center(date)) <= 25));
     const amounts = afterDate.filter((cell) => asCents(cell.text) !== null);
     const ordinal = dateIndex ? row[dateIndex - 1].text.replace(/[.)]$/, "") : null;
     if (previousPaymentLine >= 0) headerFrom = previousPaymentLine + 1;
@@ -160,46 +170,74 @@ function readPage(items: readonly unknown[]): PaymentLine[] {
       ), 20);
       if (match) headings.set(match, heading.label);
     }
-    payments.push({ date: asDate(date.text)!, ordinal, origin: date.x, amounts, headings });
+    payments.push({ date: asDate(date.text)!, ordinal, origin: date.x, amounts, headings, hasDateHeading });
     previousPaymentLine = i;
   });
   return payments;
 }
 
-function paymentRows(lines: PaymentLine[], select: (line: PaymentLine) => Cell | null): LoanPdfRow[] | null {
-  const seen = new Map<string, number>();
-  const totals = new Map<string, number>();
+function paymentRows(lines: PaymentLine[], select: (line: PaymentLine) => Cell | null): LoanPdfDraftRow[] {
+  const identities = new Map<string, { date: string; amounts: Set<number>; missing: boolean; numbered: boolean }>();
   for (const line of lines) {
     const cell = select(line);
-    if (!cell) return null;
-    const amount = asCents(cell.text);
-    if (amount === null) return null;
+    const amount = cell ? asCents(cell.text) : null;
     const identity = `${line.date}:${line.ordinal ?? ""}`;
-    if (seen.has(identity)) {
-      if (seen.get(identity) !== amount) return null;
-      continue;
-    }
-    seen.set(identity, amount);
-    const total = (totals.get(line.date) ?? 0) + amount;
-    if (!Number.isSafeInteger(total)) return null;
-    totals.set(line.date, total);
+    const value = identities.get(identity) ?? { date: line.date, amounts: new Set<number>(), missing: false, numbered: line.ordinal !== null };
+    if (amount === null) value.missing = true;
+    else value.amounts.add(amount);
+    identities.set(identity, value);
   }
-  const rows = [...totals].filter(([, amount]) => amount > 0).sort(([a], [b]) => a.localeCompare(b))
-    .map(([dueDate, amount]) => ({ dueDate, amount: amount / 100 }));
-  return rows.length ? rows : null;
+  const totals = new Map<string, number | null>();
+  for (const { date, amounts, missing, numbered } of identities.values()) {
+    const total = totals.get(date);
+    const [amount] = amounts;
+    // In a duplicated numbered row, a complete copy can recover a missing cell.
+    // Conflicting copies (or incomplete anonymous rows) need manual review.
+    if (total === null || amounts.size !== 1 || (missing && !numbered)) totals.set(date, null);
+    else {
+      const updated = (total ?? 0) + amount;
+      totals.set(date, Number.isSafeInteger(updated) ? updated : null);
+    }
+  }
+  return [...totals].sort(([a], [b]) => a.localeCompare(b))
+    .map(([dueDate, amount]) => ({ dueDate, amount: amount !== null && amount > 0 ? amount / 100 : null }));
+}
+
+function scheduleLines(lines: PaymentLine[]): PaymentLine[] {
+  const anchors = new Set<number>();
+  const datesAt = new Map<number, Set<string>>();
+  for (const line of lines) {
+    const x = Math.round(line.origin);
+    if (line.amounts.length > 0 || line.hasDateHeading || line.ordinal !== null) anchors.add(x);
+    const dates = datesAt.get(x) ?? new Set<string>();
+    dates.add(line.date);
+    datesAt.set(x, dates);
+  }
+  return lines.filter((line) => {
+    const x = Math.round(line.origin);
+    for (let column = x - 16; column <= x + 16; column++) {
+      if (anchors.has(column)) return true;
+      if (!anchors.size) {
+        const dates = datesAt.get(column);
+        if (dates && (dates.size > 1 || !dates.has(line.date))) return true;
+      }
+    }
+    return false;
+  });
 }
 
 export function previewLoanPdfPages(pages: readonly (readonly unknown[])[]): LoanPdfPreview {
   const parsed = pages.map(readPage);
-  const lines = parsed.flat();
-  if (!lines.some((line) => line.amounts.length > 0)) {
+  const lines = scheduleLines(parsed.flat());
+  if (!lines.length) {
     throw new Error("В PDF не найден текстовый график платежей. Сканы и фото не распознаются. Можно внести график вручную.");
   }
 
+  const dates = [...new Set(lines.map((line) => line.date))].sort();
   const template = lines.reduce((best, line) => line.amounts.length > best.amounts.length
     || (line.amounts.length === best.amounts.length && line.headings.size > best.headings.size) ? line : best);
   const columns: LoanPdfColumn[] = [];
-  const preferred: string[] = [];
+  const labeledTotals: string[] = [];
   let excluded = 0;
   for (const [index, column] of template.amounts.entries()) {
     const left = column.x - template.origin;
@@ -214,41 +252,46 @@ export function previewLoanPdfPages(pages: readonly (readonly unknown[])[]): Loa
       return label ? [label] : [];
     }));
     const keys = [...labels];
-    // A column known to be principal, interest, FX or balance is never offered
-    // as the actual payment amount, even when it happens to be the only column.
+    // Principal, interest, FX, and balance columns are never offered.
     if (keys.some((label) => componentHeading.test(label))) {
       excluded++;
       continue;
     }
     const rows = paymentRows(lines, pick);
-    if (!rows) {
-      excluded++;
-      continue;
-    }
+    const missingCount = rows.filter((row) => row.amount === null).length;
+    if (missingCount === rows.length) continue;
     const key = `column-${index + 1}`;
     const verifiedHeading = keys.find((label) => totalHeading.test(label) && !/\s(?:в|на|по|из)$/iu.test(label));
     const label = verifiedHeading ?? template.headings.get(column) ?? keys[0] ?? `Столбец ${index + 1}`;
-    columns.push({ id: key, label, rows, rowCount: rows.length });
-    if (verifiedHeading) preferred.push(key);
+    columns.push({ id: key, label, rows, rowCount: rows.length, missingCount });
+    if (verifiedHeading) labeledTotals.push(key);
   }
 
-  if (!columns.length) {
-    throw new Error("Не удалось собрать полный столбец платежей. Проверьте даты и суммы в PDF или внесите график вручную.");
-  }
-  const suggestedColumnId = preferred.length === 1 ? preferred[0] : null;
+  const suggestedColumnId = labeledTotals.length === 1
+    && columns.find((column) => column.id === labeledTotals[0])?.missingCount === 0 ? labeledTotals[0] : null;
   const warnings: string[] = [];
-  if (!suggestedColumnId) warnings.push("Не удалось однозначно определить сумму платежа. Сверьте нужный столбец с графиком банка.");
-  if (excluded) warnings.push("Столбцы с процентами, остатком долга или пропусками не предлагаются как сумма платежа.");
+  if (!columns.length) warnings.push("Даты распознаны, но надёжный столбец платежей не найден. Заполните суммы вручную.");
+  else if (!suggestedColumnId) warnings.push("Сверьте с графиком банка и выберите нужный столбец или внесите суммы вручную.");
+  if (columns.some((column) => column.missingCount > 0)) warnings.push("Нераспознанные суммы оставлены пустыми. Заполните их перед сохранением.");
+  if (excluded) warnings.push("Столбцы с процентами, основным долгом и остатком не предлагаются как сумма платежа.");
   if (parsed.some((page) => page.length === 0) && pages.length > 1) {
     warnings.push("На некоторых страницах строки графика не найдены. Проверьте, что в списке есть все даты.");
   }
-  return { columns, suggestedColumnId, warnings, rowCount: Math.max(...columns.map((column) => column.rowCount)) };
+  return { columns, dates, suggestedColumnId, warnings, rowCount: dates.length };
+}
+
+export function loanScheduleDraftFromPdf(preview: LoanPdfPreview, columnId: string): LoanPdfDraftRow[] {
+  if (columnId === LOAN_PDF_DATES_ONLY) return preview.dates.map((dueDate) => ({ dueDate, amount: null }));
+  const selection = preview.columns.find((column) => column.id === columnId);
+  if (!selection) throw new Error("Выберите столбец с суммой платежа.");
+  return selection.rows.map((row) => ({ ...row }));
 }
 
 export function loanScheduleFromPdf(preview: LoanPdfPreview, columnId: string): LoanPdfRow[] {
-  const selection = preview.columns.find((column) => column.id === columnId);
-  if (!selection) throw new Error("Выберите столбец с полной суммой платежа.");
-  return selection.rows.map((row) => ({ ...row }));
+  return loanScheduleDraftFromPdf(preview, columnId).map(({ dueDate, amount }) => {
+    if (amount === null) throw new Error("Не все суммы распознаны. Заполните пропуски вручную.");
+    return { dueDate, amount };
+  });
 }
 
 export async function readLoanPdf(file: File): Promise<LoanPdfPreview> {

@@ -4,18 +4,20 @@ import { useAppStore } from "../store/StoreContext";
 import { loanDate, parseLoanAmount } from "../store/loans";
 import type { Loan, LoanScheduleInput } from "../types";
 import { formatMoney, toISODate } from "../utils/format";
-import { loanScheduleFromPdf, readLoanPdf, type LoanPdfPreview } from "../utils/loanPdf";
+import { LOAN_PDF_DATES_ONLY, loanScheduleDraftFromPdf, readLoanPdf, type LoanPdfPreview } from "../utils/loanPdf";
 import { Sheet } from "./Sheet";
 
 type LinkedSource = NonNullable<Loan["linkedSource"]>;
 type Row = { key: number; dueDate: string; amount: string };
+type PdfDraftRow = { dueDate: string; amount: number | null };
 
 export const loanField = "min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface2/50 px-3 text-base font-semibold text-ink outline-none focus:border-accent";
+const loanDateInput = `${loanField} block max-w-full appearance-none text-left [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-date-and-time-value]:text-left`;
 export const loanPrimary = "press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-3 py-2 text-sm font-bold text-on-accent disabled:opacity-45";
 export const loanSecondary = "press flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-sm font-bold text-ink disabled:opacity-45";
 
-function asDraftRows(rows: LoanScheduleInput[], getKey: () => number): Row[] {
-  return rows.map(({ dueDate, amount }) => ({ key: getKey(), dueDate, amount: String(amount).replace(".", ",") }));
+function asDraftRows(rows: PdfDraftRow[], getKey: () => number): Row[] {
+  return rows.map(({ dueDate, amount }) => ({ key: getKey(), dueDate, amount: amount === null ? "" : String(amount).replace(".", ",") }));
 }
 
 export function LoanEditor({
@@ -49,7 +51,7 @@ export function LoanEditor({
   const [selectedColumn, setSelectedColumn] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingError, setLoadingError] = useState("");
-  const [initialPastRows, setInitialPastRows] = useState<LoanScheduleInput[]>([]);
+  const [initialPastRows, setInitialPastRows] = useState<PdfDraftRow[]>([]);
   const [ignoredRows, setIgnoredRows] = useState(0);
 
   const legacy = [
@@ -101,7 +103,7 @@ export function LoanEditor({
       const result = await readLoanPdf(file);
       if (latestImport.current !== requestId) return;
       setPreview(result);
-      setSelectedColumn(result.suggestedColumnId ?? "");
+      setSelectedColumn(result.suggestedColumnId ?? (result.columns.length ? "" : LOAN_PDF_DATES_ONLY));
     } catch (error) {
       if (latestImport.current !== requestId) return;
       setLoadingError(error instanceof Error ? error.message : "Не удалось прочитать PDF. Добавьте строки вручную.");
@@ -113,7 +115,7 @@ export function LoanEditor({
   const usePdfRows = () => {
     if (!preview || !selectedColumn) return;
     try {
-      const imported = loanScheduleFromPdf(preview, selectedColumn);
+      const imported = loanScheduleDraftFromPdf(preview, selectedColumn);
       const upcoming = imported.filter((item) => (mode === "replace" ? item.dueDate > today : item.dueDate >= today)
         && !blockedReplacementDates.has(item.dueDate));
       if (mode === "replace" && upcoming.length === 0) {
@@ -176,12 +178,14 @@ export function LoanEditor({
             <select value={selectedColumn} onChange={(event) => setSelectedColumn(event.target.value)} className={loanField}>
               <option value="">Выберите столбец</option>
               {preview.columns.map((column) => (
-                <option key={column.id} value={column.id}>{column.label} · {column.rowCount} строк</option>
+                <option key={column.id} value={column.id}>{column.label} · {column.rowCount - column.missingCount} из {column.rowCount} сумм</option>
               ))}
             </select>
           </label>
           {preview.warnings.map((warning, index) => <p key={index} className="text-xs leading-relaxed text-muted">{warning}</p>)}
-          <button type="button" disabled={!selectedColumn} onClick={usePdfRows} className={`w-full ${loanSecondary}`}>Показать даты и суммы</button>
+          <button type="button" disabled={!selectedColumn} onClick={usePdfRows} className={`w-full ${loanSecondary}`}>
+                {selectedColumn === LOAN_PDF_DATES_ONLY ? "Показать найденные даты" : "Показать даты и суммы"}
+              </button>
           <button type="button" className="press min-h-11 w-full rounded-xl text-sm font-bold text-muted" onClick={() => setPreview(null)}>Продолжить вручную</button>
         </div>
       )}
@@ -263,26 +267,31 @@ export function LoanEditor({
             }}>Добавить прошедшие даты как неоплаченные</button>
           )}
           {rows.map((row, index) => (
-            <div key={row.key} className="grid items-end gap-2 rounded-[19px] border border-line bg-surface p-2.5 [grid-template-columns:minmax(0,1.25fr)_minmax(0,1fr)_2.5rem]">
-              <label className="min-w-0 space-y-1">
-                <span className="block text-xs font-medium text-muted">Дата {index + 1}</span>
-                <input type="date" value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} className={`${loanField} [text-align:start]`} />
-              </label>
-              <label className="min-w-0 space-y-1">
-                <span className="block text-xs font-medium text-muted">Сумма, ₽</span>
-                <input aria-label={`Сумма платежа ${index + 1}`} inputMode="decimal" value={row.amount} onChange={(event) => updateRow(row.key, { amount: event.target.value })} placeholder="0" className={loanField} />
-              </label>
-              <button
-                type="button"
-                aria-label={`Убрать строку ${index + 1}`}
-                onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}
-                className="press flex h-12 items-center justify-center rounded-xl bg-surface2/50 text-muted"
-              ><Trash2 size={16} aria-hidden="true" /></button>
+            <div key={row.key} className="min-w-0 space-y-2.5 rounded-[19px] border border-line bg-surface px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">Взнос {index + 1}</span>
+                <button
+                  type="button"
+                  aria-label={`Убрать строку ${index + 1}`}
+                  onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}
+                  className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface2/50 text-muted"
+                ><Trash2 size={16} aria-hidden="true" /></button>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="block min-w-0 space-y-1">
+                  <span className="block text-xs font-medium text-muted">Дата</span>
+                  <input aria-label={`Дата платежа ${index + 1}`} type="date" value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} className={loanDateInput} />
+                </label>
+                <label className="block min-w-0 space-y-1">
+                  <span className="block text-xs font-medium text-muted">Сумма, ₽</span>
+                  <input aria-label={`Сумма платежа ${index + 1}`} inputMode="decimal" value={row.amount} onChange={(event) => updateRow(row.key, { amount: event.target.value })} placeholder="0" className={`${loanField} block max-w-full`} />
+                </label>
+              </div>
             </div>
           ))}
           {duplicateRows && <p className="text-xs font-semibold text-expense">Одна дата встречается дважды. Проверьте столбец или объедините суммы за одну дату.</p>}
           {rows.length > 0 && !duplicateRows && parsedRows.some((row) => row === null) && (
-            <p className="text-xs text-muted">Укажите корректные даты и положительные суммы. Для обновления выбирайте будущие неоплаченные даты.</p>
+            <p className="text-xs text-muted">{mode === "replace" ? "Заполните суммы и проверьте даты. Для обновления выбирайте будущие неоплаченные даты." : "Заполните пустые суммы и проверьте даты перед сохранением."}</p>
           )}
           <button type="button" onClick={() => setRows((current) => [...current, { key: nextRowKey.current++, dueDate: "", amount: "" }])} className={`w-full ${loanSecondary}`}>
             <Plus size={16} aria-hidden="true" /> Добавить строку
@@ -306,7 +315,7 @@ export function LoanDateField({ value, onChange }: { value: string; onChange: (d
   return (
     <label className="block space-y-1.5">
       <span className="flex items-center gap-1.5 text-sm font-bold"><CalendarDays size={15} aria-hidden="true" /> Дата взноса</span>
-      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className={loanField} />
+      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className={loanDateInput} />
     </label>
   );
 }

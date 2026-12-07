@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { previewLoanPdfPages, loanScheduleFromPdf } from "../src/utils/loanPdf.ts";
+import { LOAN_PDF_DATES_ONLY, loanScheduleDraftFromPdf, previewLoanPdfPages, loanScheduleFromPdf } from "../src/utils/loanPdf.ts";
 
 const cell = (str, x, y, width = 42) => ({ str, transform: [1, 0, 0, 1, x, y], width });
 
@@ -39,7 +39,11 @@ test("missing amounts do not cause an otherwise incomplete column to look comple
     cell("07.01.2027", 45, 72, 65), cell("1530", 230, 72),
   ]]);
   assert.equal(preview.suggestedColumnId, null);
-  assert.deepEqual(preview.columns.map((column) => column.id), ["column-2"]);
+  assert.deepEqual(preview.columns.map(({ id, missingCount }) => [id, missingCount]), [["column-1", 1], ["column-2", 0]]);
+  assert.deepEqual(loanScheduleDraftFromPdf(preview, "column-1"), [
+    { dueDate: "2026-12-07", amount: 900 }, { dueDate: "2027-01-07", amount: null },
+  ]);
+  assert.throws(() => loanScheduleFromPdf(preview, "column-1"), /Не все суммы/);
 });
 
 test("multiline headings and duplicate pages do not inflate actual amounts", () => {
@@ -59,11 +63,42 @@ test("multiline headings and duplicate pages do not inflate actual amounts", () 
   assert.deepEqual(loanScheduleFromPdf(result, "column-1"), [{ dueDate: "2026-12-07", amount: 39919.4 }]);
 });
 
-test("photos, scans and a principal-only schedule cannot be imported", () => {
+test("scans are rejected; a principal-only schedule is available as dates only", () => {
   assert.throws(() => previewLoanPdfPages([[]]), /Сканы/);
-  assert.throws(() => previewLoanPdfPages([[
+  const preview = previewLoanPdfPages([[
     cell("Основной долг", 160, 100, 62),
     cell("07.12.2026", 45, 90, 65), cell("900", 160, 90),
     cell("07.01.2027", 45, 72, 65), cell("1530", 160, 72),
-  ]]), /полный столбец/);
+  ]]);
+  assert.equal(preview.suggestedColumnId, null);
+  assert.deepEqual(preview.columns, []);
+  assert.equal(preview.rowCount, 2);
+  assert.deepEqual(loanScheduleDraftFromPdf(preview, LOAN_PDF_DATES_ONLY), [
+    { dueDate: "2026-12-07", amount: null }, { dueDate: "2027-01-07", amount: null },
+  ]);
+});
+
+test("aligned dates with no amounts are retained, but unrelated lone metadata is not", () => {
+  const preview = previewLoanPdfPages([[
+    cell("03.10.2026", 300, 100),
+    cell("07.12.2026", 45, 80),
+    cell("07.01.2027", 45, 60),
+  ]]);
+  assert.deepEqual(preview.dates, ["2026-12-07", "2027-01-07"]);
+  assert.deepEqual(preview.columns, []);
+  assert.throws(() => previewLoanPdfPages([[cell("03.10.2026", 300, 100)]]), /текстовый график/);
+});
+
+test("labeled partially readable totals remain a manual choice", () => {
+  const rows = [
+    cell("Дата платежа", 45, 110, 63), cell("Сумма платежа", 160, 110, 65),
+    cell("07.12.2026", 45, 80, 65), cell("15000", 160, 80),
+    cell("07.01.2027", 45, 60, 65), cell("——", 160, 60),
+  ];
+  const preview = previewLoanPdfPages([rows]);
+  assert.equal(preview.suggestedColumnId, null);
+  assert.equal(preview.columns[0].label, "Сумма платежа");
+  assert.deepEqual(loanScheduleDraftFromPdf(preview, "column-1"), [
+    { dueDate: "2026-12-07", amount: 15000 }, { dueDate: "2027-01-07", amount: null },
+  ]);
 });

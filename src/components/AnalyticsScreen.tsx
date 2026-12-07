@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChartPie, ChevronLeft, ChevronRight, FileBarChart } from "lucide-react";
+import { ChartPie, ChevronLeft, ChevronRight, FileBarChart, History } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { getMonthStats } from "../store/useStore";
 import type { Transaction } from "../types";
@@ -59,11 +59,18 @@ function Donut({ segments }: { segments: { value: number; color: string }[] }) {
   );
 }
 
-export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
+export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
+  onEdit: (tx: Transaction) => void;
+  initialView?: "overview" | "history";
+}) {
   const { transactions, getCategoryById } = useAppStore();
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
-  const [subTab, setSubTab] = useState<"overview" | "reports">("overview");
+  const [subTab, setSubTab] = useState<"overview" | "reports" | "history">(initialView);
+  const [historyLimit, setHistoryLimit] = useState(30);
+  const history = useMemo(() => [...transactions].sort(
+    (a, b) => Date.parse(b.date) - Date.parse(a.date)
+  ), [transactions]);
   const [mode, setMode] = useState<Mode>("all");
 
   const isCurrentMonth = cursor.year === now.getFullYear() && cursor.month === now.getMonth();
@@ -111,7 +118,7 @@ export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void 
   return (
     <div className="space-y-5 pb-36">
       {/* month nav */}
-      <div className="animate-rise flex items-center justify-between rounded-full border border-line bg-surface p-1.5">
+      {subTab !== "history" && <div className="animate-rise flex items-center justify-between rounded-full border border-line bg-surface p-1.5">
         <button
           onClick={prevMonth}
           className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface2"
@@ -130,16 +137,17 @@ export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void 
         >
           <ChevronRight size={18} />
         </button>
-      </div>
+      </div>}
 
       {/* sub tabs */}
-      <div className="relative grid animate-rise grid-cols-2 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "60ms" }}>
+      <div className="relative grid animate-rise grid-cols-3 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "60ms" }}>
         <span
-          className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300"
-          style={{ transform: subTab === "reports" ? "translateX(100%)" : "translateX(0)" }}
+          className="absolute inset-y-1 left-1 pointer-events-none w-[calc((100%-8px)/3)] rounded-full bg-accent transition-transform duration-300"
+          style={{ transform: subTab === "history" ? "translateX(200%)" : subTab === "reports" ? "translateX(100%)" : "translateX(0)" }}
         />
         <button
           onClick={() => setSubTab("overview")}
+          aria-pressed={subTab === "overview"}
           className={`relative z-10 flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors ${
             subTab === "overview" ? "text-on-accent" : "text-muted"
           }`}
@@ -149,6 +157,7 @@ export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void 
         </button>
         <button
           onClick={() => setSubTab("reports")}
+          aria-pressed={subTab === "reports"}
           className={`relative z-10 flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors ${
             subTab === "reports" ? "text-on-accent" : "text-muted"
           }`}
@@ -156,9 +165,37 @@ export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void 
           <FileBarChart size={14} />
           Отчёты
         </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("history")}
+          aria-pressed={subTab === "history"}
+          className={`relative z-10 flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors ${subTab === "history" ? "text-on-accent" : "text-muted"}`}
+        >
+          <History size={14} aria-hidden="true" />
+          История
+        </button>
       </div>
 
-      {subTab === "reports" ? (
+      {subTab === "history" ? (
+        <section aria-labelledby="analytics-history" className="space-y-2.5">
+          <h2 id="analytics-history" className="px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">История операций</h2>
+          {history.length ? (
+            <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
+              {history.slice(0, historyLimit).map((tx) => (
+                <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} showDate />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-[22px] border border-line bg-surface px-4 py-4 text-sm font-medium text-muted">Операций пока нет.</p>
+          )}
+          {historyLimit < history.length && (
+            <button type="button" onClick={() => setHistoryLimit((limit) => limit + 30)}
+              className="press min-h-12 w-full rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">
+              Показать ещё
+            </button>
+          )}
+        </section>
+      ) : subTab === "reports" ? (
         <ReportsScreen />
       ) : (
         <>
@@ -332,7 +369,7 @@ export function AnalyticsScreen({ onEdit }: { onEdit: (tx: Transaction) => void 
                 {[...stats.list]
                   .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                   .map((tx) => (
-                    <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} />
+                    <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} showDate />
                   ))}
               </div>
             </section>

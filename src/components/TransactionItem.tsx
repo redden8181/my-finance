@@ -9,9 +9,11 @@ import { Sheet } from "./Sheet";
 export function TransactionItem({
   tx,
   onEdit,
+  showDate = false,
 }: {
   tx: Transaction;
   onEdit: (tx: Transaction) => void;
+  showDate?: boolean;
 }) {
   const { getCategoryById, deleteTransaction } = useAppStore();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -45,6 +47,11 @@ export function TransactionItem({
               {tx.comment}
             </span>
           ) : null}
+          {showDate && (
+            <time dateTime={tx.date} className="mt-0.5 block text-xs font-medium text-muted">
+              {formatDateFull(tx.date)}
+            </time>
+          )}
         </span>
         <span
           className={`shrink-0 font-display text-[14px] font-semibold ${

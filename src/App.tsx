@@ -15,6 +15,7 @@ type Overlay = null | "add" | "edit" | "planned";
 function AppShell() {
   const { settings } = useAppStore();
   const [tab, setTab] = useState<WalletTab>("home");
+  const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
   const [newType, setNewType] = useState<TransactionType>("expense");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -42,8 +43,9 @@ function AppShell() {
     };
   }, []);
 
-  const openTab = (next: WalletTab) => {
+  const openTab = (next: WalletTab, showHistory = false) => {
     if (next === tab) return;
+    setOpenAnalyticsHistory(showHistory);
     setTab(next);
     window.scrollTo(0, 0);
   };
@@ -112,12 +114,13 @@ function AppShell() {
             <HomeScreen
               onEdit={openEdit}
               onOpenDebts={() => openTab("debts")}
+              onOpenHistory={() => openTab("analytics", true)}
               onAddPlanned={() => setOverlay("planned")}
             />
           </div>
         )}
         {tab === "analytics" && (
-          <div className="px-5"><AnalyticsScreen onEdit={openEdit} /></div>
+          <div className="px-5"><AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} /></div>
         )}
         {tab === "debts" && <DebtsScreen embedded onClose={() => openTab("home")} />}
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}

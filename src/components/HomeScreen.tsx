@@ -21,6 +21,7 @@ import {
 } from "../store/useStore";
 import type { Transaction } from "../types";
 import { formatDayLabel, formatMoney, toISODate } from "../utils/format";
+import { currentWeekTransactions } from "../store/transactionHistory";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { Sparkline } from "./Sparkline";
 import { TransactionItem } from "./TransactionItem";
@@ -28,10 +29,12 @@ import { TransactionItem } from "./TransactionItem";
 export function HomeScreen({
   onEdit,
   onOpenDebts,
+  onOpenHistory,
   onAddPlanned,
 }: {
   onEdit: (tx: Transaction) => void;
   onOpenDebts: () => void;
+  onOpenHistory: () => void;
   onAddPlanned: () => void;
 }) {
   const { transactions, balance, futureExpenses, debts, plannedTotal } = useAppStore();
@@ -61,8 +64,10 @@ export function HomeScreen({
     return { count: active.length, iOwe, owedToMe };
   }, [debts, transactions]);
 
+  const today = toISODate(now);
   const grouped = useMemo(() => {
-    const sorted = [...transactions].sort(
+    const [year, month, day] = today.split("-").map(Number);
+    const sorted = currentWeekTransactions(transactions, new Date(year, month - 1, day)).sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
     );
     const map = new Map<string, Transaction[]>();
@@ -73,7 +78,7 @@ export function HomeScreen({
       else map.set(key, [tx]);
     }
     return [...map.entries()];
-  }, [transactions]);
+  }, [transactions, today]);
 
   const isEmpty = transactions.length === 0;
   let section = 0;
@@ -249,7 +254,7 @@ export function HomeScreen({
       <section className="animate-rise" style={{ animationDelay: delay() }}>
         <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
           <History size={13} />
-          История
+          История за 7 дней
         </h2>
 
         {isEmpty ? (
@@ -262,6 +267,10 @@ export function HomeScreen({
               Нажмите «+», чтобы добавить первую операцию
             </p>
           </div>
+        ) : grouped.length === 0 ? (
+          <p className="rounded-[22px] border border-line bg-surface px-4 py-4 text-sm font-medium text-muted">
+            За последние 7 дней операций не было.
+          </p>
         ) : (
           <div className="space-y-4">
             {grouped.map(([day, txs]) => {
@@ -295,6 +304,11 @@ export function HomeScreen({
             })}
           </div>
         )}
+        <button type="button" onClick={onOpenHistory}
+          className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">
+          Посмотреть всю историю
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
       </section>
     </div>
   );

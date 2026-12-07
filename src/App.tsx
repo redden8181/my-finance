@@ -106,8 +106,7 @@ function AppShell() {
 
       <main
         id="wallet-content"
-        className={`relative z-10 flex-1 pt-2 ${tab === "settings" ? "" : "px-5"}`}
-        style={tab === "debts" || tab === "settings" ? { paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" } : undefined}
+        className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
         {tab === "home" && (
           <HomeScreen

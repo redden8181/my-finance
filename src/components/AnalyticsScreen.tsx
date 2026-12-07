@@ -117,7 +117,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
   const groupTotal = (type: "income" | "expense") => (type === "income" ? stats.income : stats.expense);
 
   return (
-    <div className="space-y-5 pb-36">
+    <div className="space-y-5">
       {/* month nav */}
       {subTab !== "history" && <div className="animate-rise flex items-center justify-between rounded-full border border-line bg-surface p-1.5">
         <button

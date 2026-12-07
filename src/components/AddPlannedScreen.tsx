@@ -8,6 +8,7 @@ import {
   takeLastGrapheme,
   toISODate,
 } from "../utils/format";
+import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 
 /** Быстрый выбор срока: через сколько дней планируется трата */
@@ -96,8 +97,8 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet touch-pan-y flex-col overflow-hidden overscroll-x-none bg-bg">
-      <header className="flex items-center gap-3 px-5 pt-safe pb-3">
+    <FullscreenForm label="Запланированная трата">
+      <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
         <button
           onClick={onClose}
           className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
@@ -112,7 +113,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
       </header>
 
       {/* сумма */}
-      <div className="relative z-20 px-5 pt-4 pb-2 text-center">
+      <div className="relative z-20 shrink-0 px-5 pt-4 pb-2 text-center">
         <button onClick={() => setPadVisible(true)} className="mx-auto block max-w-full" aria-label="Показать клавиатуру">
           <p
             className={`min-h-13 font-display text-[40px] leading-none font-semibold break-all tracking-tight ${
@@ -129,7 +130,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* поля */}
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className={`relative min-w-0 flex-1 overflow-hidden ${padVisible ? "min-h-0" : "min-h-24"}`}>
         <div className="h-full min-w-0 touch-pan-y space-y-5 overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain px-5 pb-4 no-scrollbar">
           <input
             ref={titleRef}
@@ -304,7 +305,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
 
       {/* клавиатура + действие */}
       <div
-        className={`relative z-20 px-5 pt-3 pb-safe ${
+        className={`relative z-20 shrink-0 px-5 pt-3 pb-safe ${
           padVisible
             ? "pad-panel rounded-t-[26px] border-t border-line bg-surface"
             : "border-t border-line bg-bg"
@@ -342,6 +343,6 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           </button>
         )}
       </div>
-    </div>
+    </FullscreenForm>
   );
 }

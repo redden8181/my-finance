@@ -75,7 +75,7 @@ export function HomeScreen({
   const delay = () => `${section++ * 80}ms`;
 
   return (
-    <div className="space-y-6 pb-36">
+    <div className="space-y-6">
       {/* ---- Баланс ---- */}
       <section
         className="glow-card animate-rise relative overflow-hidden rounded-[26px] border border-line bg-surface"

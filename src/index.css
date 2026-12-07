@@ -189,3 +189,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 :root.dark .pad-panel {
   box-shadow: 0 -26px 60px -18px rgba(0, 0, 0, 0.7);
 }
+
+/* Forms and sheets follow the visible area, including the iOS keyboard. */
+.wallet-visible-viewport {
+  top: var(--wallet-visible-top, 0px);
+  height: 100vh;
+  height: var(--wallet-visible-height, 100dvh);
+}
+
+.wallet-sheet-panel {
+  max-height: 88vh;
+  max-height: calc(var(--wallet-visible-height, 100dvh) * 0.88);
+}
+
+.wallet-fullscreen .wallet-pad-key {
+  height: clamp(2.5rem, calc(var(--wallet-visible-height, 100dvh) * 0.095), 3.5rem);
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useVisibleViewport } from "./useVisibleViewport";
 
 const CLOSE_ANIM_MS = 220;
 const CLOSE_THRESHOLD = 110;
@@ -17,6 +18,7 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const viewportRef = useVisibleViewport(open);
   const [entered, setEntered] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -110,7 +112,7 @@ export function Sheet({
   const scrimOpacity = entered && !closing ? 1 - progress * 0.75 : 0;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] touch-pan-y overflow-hidden overscroll-x-none" role="presentation">
+    <div ref={viewportRef} className="wallet-visible-viewport fixed inset-x-0 z-[100] touch-pan-y overflow-hidden overscroll-x-none" role="presentation">
       <div
         className="absolute inset-0 backdrop-blur-[3px]"
         style={{
@@ -134,7 +136,7 @@ export function Sheet({
           willChange: "transform",
         }}
       >
-        <div className="max-h-[88vh] max-h-[88dvh] touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain no-scrollbar rounded-t-[26px] border-t border-line bg-surface pb-safe shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)]">
+        <div className="wallet-sheet-panel touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain no-scrollbar rounded-t-[26px] border-t border-line bg-surface pb-safe shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)]">
           <div
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}

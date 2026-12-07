@@ -21,6 +21,7 @@ import {
   formatMoney,
   pluralize,
 } from "../utils/format";
+import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 import { Sheet } from "./Sheet";
 import { LoansScreen } from "./LoansScreen";
@@ -497,8 +498,8 @@ export function DebtsScreen({
 
       {/* форма нового долга */}
       {adding && (
-        <div className="fixed inset-0 z-[60] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col overflow-x-hidden bg-bg">
-          <header className="flex items-center gap-3 px-5 pt-safe pb-3">
+        <FullscreenForm label="Новый долг">
+          <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
             <button
               onClick={() => setAdding(false)}
               className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
@@ -513,7 +514,7 @@ export function DebtsScreen({
           </header>
 
           {/* направление */}
-          <div className="px-5">
+          <div className="shrink-0 px-5">
             <div className="relative grid grid-cols-2 rounded-full border border-line bg-surface p-1">
               <span
                 className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full transition-all duration-300"
@@ -542,7 +543,7 @@ export function DebtsScreen({
           </div>
 
           {/* сумма */}
-          <div className="relative z-20 px-5 pt-5 pb-3 text-center">
+          <div className="relative z-20 shrink-0 px-5 pt-5 pb-3 text-center">
             <button
               onClick={showPad}
               className="mx-auto block"
@@ -560,7 +561,7 @@ export function DebtsScreen({
           </div>
 
           {/* поля */}
-          <div className="relative flex-1 overflow-hidden">
+          <div className={`relative min-w-0 flex-1 overflow-hidden ${padVisible ? "min-h-0" : "min-h-24"}`}>
             <div className="h-full space-y-2.5 overflow-y-auto px-5 pb-4 no-scrollbar">
               <div className="relative">
                 <input
@@ -617,7 +618,7 @@ export function DebtsScreen({
 
           {/* клавиатура + действие */}
           <div
-            className={`relative z-20 px-5 pt-3 pb-safe ${
+            className={`relative z-20 shrink-0 px-5 pt-3 pb-safe ${
               padVisible
                 ? "pad-panel rounded-t-[26px] border-t border-line bg-surface"
                 : "border-t border-line bg-bg"
@@ -655,7 +656,7 @@ export function DebtsScreen({
               </button>
             )}
           </div>
-        </div>
+        </FullscreenForm>
       )}
     </div>
   );

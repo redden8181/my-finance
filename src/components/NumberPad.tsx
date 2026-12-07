@@ -38,7 +38,7 @@ export function NumberPad({
             key={key}
             type="button"
             onClick={() => onKey(key)}
-            className={`press flex h-14 items-center justify-center rounded-[18px] border font-display text-[20px] font-medium ${
+            className={`wallet-pad-key press flex h-14 items-center justify-center rounded-[18px] border font-display text-[20px] font-medium ${
               isOp
                 ? "border-accent/30 bg-accent-soft text-accent-ink"
                 : isDel

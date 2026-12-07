@@ -15,6 +15,7 @@ import {
   takeLastGrapheme,
   toISODate,
 } from "../utils/format";
+import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 
 const FLAGS: { id: TransactionFlag; label: string }[] = [
@@ -150,9 +151,9 @@ export function AddTransactionScreen({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col overflow-x-hidden bg-bg">
+    <FullscreenForm label={editing ? "Редактирование операции" : type === "income" ? "Новый доход" : "Новый расход"}>
       {/* header */}
-      <header className="flex items-center gap-3 px-5 pt-safe pb-3">
+      <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
         <button
           onClick={onClose}
           className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
@@ -167,7 +168,7 @@ export function AddTransactionScreen({
       </header>
 
       {/* type switch */}
-      <div className="px-5">
+      <div className="shrink-0 px-5">
         <div className="relative grid grid-cols-2 rounded-full border border-line bg-surface p-1">
           <span
             className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -192,7 +193,7 @@ export function AddTransactionScreen({
       </div>
 
       {/* amount */}
-      <div className="relative z-20 px-5 pt-5 pb-2 text-center">
+      <div className="relative z-20 shrink-0 px-5 pt-5 pb-2 text-center">
         <button
           onClick={showPad}
           className="mx-auto block"
@@ -213,7 +214,7 @@ export function AddTransactionScreen({
       </div>
 
       {/* scrollable form */}
-      <div className="relative flex-1 overflow-hidden">
+      <div className={`relative min-w-0 flex-1 overflow-hidden ${padVisible ? "min-h-0" : "min-h-24"}`}>
         <div className="h-full space-y-5 overflow-y-auto px-5 pt-1 pb-4 no-scrollbar">
         {/* quick spends */}
         {quickSpends.length > 0 && (
@@ -470,7 +471,7 @@ export function AddTransactionScreen({
 
       {/* pad + save */}
       <div
-        className={`relative z-20 px-5 pt-3 pb-safe ${
+        className={`relative z-20 shrink-0 px-5 pt-3 pb-safe ${
           padVisible
             ? "pad-panel rounded-t-[26px] border-t border-line bg-surface"
             : "border-t border-line bg-bg"
@@ -507,6 +508,6 @@ export function AddTransactionScreen({
           </button>
         )}
       </div>
-    </div>
+    </FullscreenForm>
   );
 }

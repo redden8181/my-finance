@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { useId, useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { loanDate, parseLoanAmount } from "../store/loans";
@@ -51,6 +51,7 @@ export function LoanEditor({
   onClose: () => void;
 }) {
   const { addLoan, replaceLoanSchedule, loans, transactions, plannedExpenses, getCategoriesByType } = useAppStore();
+  const columnGroup = useId();
   const categories = getCategoriesByType("expense");
   const categoryName = (id: string) => categories.find((category) => category.id === id)?.name;
   const today = toISODate(new Date());
@@ -192,15 +193,21 @@ export function LoanEditor({
       {loadingError && <p role="alert" className="text-[13px] font-semibold text-expense">{loadingError}</p>}
       {preview && (
         <div className="space-y-2.5">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-bold">Столбец с полной суммой платежа</span>
-            <select value={selectedColumn} onChange={(event) => setSelectedColumn(event.target.value)} className={loanField}>
-              <option value="">Выберите столбец</option>
-              {preview.columns.map((column) => (
-                <option key={column.id} value={column.id}>{column.label} · {column.rowCount - column.missingCount} из {column.rowCount} сумм</option>
-              ))}
-            </select>
-          </label>
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="mb-1.5 text-sm font-bold">Столбец с полной суммой платежа</legend>
+            {[
+              ...preview.columns.map((column) => ({ id: column.id, label: column.label, amount: column.sampleAmount })),
+              { id: LOAN_PDF_DATES_ONLY, label: "Только даты, суммы введу сам", amount: null },
+            ].map(({ id, label, amount }) => (
+              <label key={id} className={`flex min-w-0 cursor-pointer items-start gap-2.5 rounded-2xl border px-3 py-2.5 ${selectedColumn === id ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
+                <input type="radio" name={columnGroup} value={id} checked={selectedColumn === id} onChange={() => setSelectedColumn(id)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+                <span className="min-w-0">
+                  <span className="block break-words text-sm font-bold">{label}</span>
+                  {amount !== null && <span className="mt-0.5 block text-xs font-medium text-muted">Пример суммы: <span className="font-bold tabular-nums text-ink">{amount}</span></span>}
+                </span>
+              </label>
+            ))}
+          </fieldset>
           {preview.warnings.map((warning, index) => <p key={index} className="text-xs leading-relaxed text-muted">{warning}</p>)}
           <button type="button" disabled={!selectedColumn} onClick={usePdfRows} className={`w-full ${loanSecondary}`}>
                 {selectedColumn === LOAN_PDF_DATES_ONLY ? "Показать найденные даты" : "Показать даты и суммы"}

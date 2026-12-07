@@ -15,6 +15,7 @@ export const LOAN_PDF_DATES_ONLY = "dates-only";
 export interface LoanPdfColumn {
   id: string;
   label: string;
+  sampleAmount: string;
   rowCount: number;
   rows: LoanPdfDraftRow[];
   missingCount: number;
@@ -126,7 +127,7 @@ function columnHeadings(header: Cell[][], date: Cell, candidates: Cell[]): Map<C
   const usable = dateHeader >= 0 ? preceding.slice(Math.max(0, dateHeader - 3)) : preceding.slice(-4);
   for (const line of usable) {
     for (const fragment of line) {
-      if (!/\p{L}{2}/u.test(fragment.text) || /\d|договор|за[её]мщик|сумма кредита|страница/iu.test(fragment.text)) continue;
+      if (!/\p{L}{2}/u.test(fragment.text) || /^(?:(?:номер|№|дата)\s+договора|договор\s*[№:]|за[её]мщик\s*:|сумма кредита\s*:|страница\s*\d)/iu.test(fragment.text)) continue;
       const column = closest(candidates, (candidate) => Math.min(
         Math.abs(center(candidate) - center(fragment)),
         Math.abs(candidate.x - fragment.x),
@@ -137,7 +138,7 @@ function columnHeadings(header: Cell[][], date: Cell, candidates: Cell[]): Map<C
       headings.set(column, words);
     }
   }
-  return new Map([...headings].map(([cell, words]) => [cell, words.join(" ").replace(/[*†‡]+$/u, "").trim()]));
+  return new Map([...headings].map(([cell, words]) => [cell, words.join(" ")]));
 }
 
 function readPage(items: readonly unknown[]): PaymentLine[] {
@@ -262,8 +263,10 @@ export function previewLoanPdfPages(pages: readonly (readonly unknown[])[]): Loa
     if (missingCount === rows.length) continue;
     const key = `column-${index + 1}`;
     const verifiedHeading = keys.find((label) => totalHeading.test(label) && !/\s(?:в|на|по|из)$/iu.test(label));
-    const label = verifiedHeading ?? template.headings.get(column) ?? keys[0] ?? `Столбец ${index + 1}`;
-    columns.push({ id: key, label, rows, rowCount: rows.length, missingCount });
+    const label = verifiedHeading ?? template.headings.get(column) ?? keys[0] ?? `Столбец ${index + 1} (заголовок не распознан)`;
+    const sample = lines.map(pick).find((cell) => cell && (asCents(cell.text) ?? 0) > 0);
+    if (!sample) continue;
+    columns.push({ id: key, label, sampleAmount: sample.text, rows, rowCount: rows.length, missingCount });
     if (verifiedHeading) labeledTotals.push(key);
   }
 

@@ -60,6 +60,8 @@ test("multiline headings and duplicate pages do not inflate actual amounts", () 
   ];
   const result = previewLoanPdfPages([page, page]);
   assert.equal(result.suggestedColumnId, "column-1");
+  assert.equal(result.columns[0].label, "Общая сумма погашения*");
+  assert.equal(result.columns[0].sampleAmount, "32,919.39");
   assert.deepEqual(loanScheduleFromPdf(result, "column-1"), [{ dueDate: "2026-12-07", amount: 39919.4 }]);
 });
 
@@ -100,5 +102,18 @@ test("labeled partially readable totals remain a manual choice", () => {
   assert.equal(preview.columns[0].label, "Сумма платежа");
   assert.deepEqual(loanScheduleDraftFromPdf(preview, "column-1"), [
     { dueDate: "2026-12-07", amount: 15000 }, { dueDate: "2027-01-07", amount: null },
+  ]);
+});
+
+
+test("choices preserve original headings and a real cell value from each column", () => {
+  const preview = previewLoanPdfPages([[
+    cell("Дата платежа", 45, 114, 63), cell("К списанию (RUB)¹", 155, 114, 90), cell("Взнос № 2", 275, 114, 55),
+    cell("07.12.2026", 45, 80, 65), cell("1 450,75", 160, 80), cell("1 500,00 ₽", 275, 80, 54),
+    cell("07.01.2027", 45, 60, 65), cell("1 400,50", 160, 60), cell("1 500,00 ₽", 275, 60, 54),
+  ]]);
+  assert.equal(preview.suggestedColumnId, null);
+  assert.deepEqual(preview.columns.map(({label, sampleAmount}) => [label, sampleAmount]), [
+    ["К списанию (RUB)¹", "1 450,75"], ["Взнос № 2", "1 500,00 ₽"],
   ]);
 });

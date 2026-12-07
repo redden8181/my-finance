@@ -96,7 +96,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet flex-col overflow-x-hidden bg-bg">
+    <div className="fixed inset-0 z-[60] mx-auto flex h-dvh w-full max-w-[430px] animate-sheet touch-pan-y flex-col overflow-hidden overscroll-x-none bg-bg">
       <header className="flex items-center gap-3 px-5 pt-safe pb-3">
         <button
           onClick={onClose}
@@ -113,9 +113,9 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
 
       {/* сумма */}
       <div className="relative z-20 px-5 pt-4 pb-2 text-center">
-        <button onClick={() => setPadVisible(true)} className="mx-auto block" aria-label="Показать клавиатуру">
+        <button onClick={() => setPadVisible(true)} className="mx-auto block max-w-full" aria-label="Показать клавиатуру">
           <p
-            className={`min-h-13 font-display text-[40px] leading-none font-semibold tracking-tight ${
+            className={`min-h-13 font-display text-[40px] leading-none font-semibold break-all tracking-tight ${
               expr ? "text-ink" : "text-muted/40"
             }`}
           >
@@ -129,8 +129,8 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* поля */}
-      <div className="relative flex-1 overflow-hidden">
-        <div className="h-full space-y-5 overflow-y-auto px-5 pb-4 no-scrollbar">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="h-full min-w-0 touch-pan-y space-y-5 overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain px-5 pb-4 no-scrollbar">
           <input
             ref={titleRef}
             value={title}
@@ -181,7 +181,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                 );
               })}
               <label
-                className={`relative flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl border ${
+                className={`relative flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border ${
                   QUICK_DAYS.some((q) => isoFromDays(q.days) === dateVal)
                     ? "border-line bg-surface text-muted"
                     : "border-accent bg-accent-soft text-accent-ink"
@@ -195,7 +195,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                   min={toISODate(new Date())}
                   onFocus={() => setPadVisible(false)}
                   onChange={(e) => e.target.value && setDateVal(e.target.value)}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  className="absolute inset-0 h-full w-full min-w-0 max-w-full cursor-pointer appearance-none opacity-0"
                 />
               </label>
             </div>
@@ -217,7 +217,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                     onChange={(e) => setNewCatIcon(takeLastGrapheme(e.target.value))}
                     onFocus={() => setPadVisible(false)}
                     placeholder="😀"
-                    className="h-12 w-14 rounded-2xl bg-surface2 text-center text-xl outline-none"
+                    className="h-12 w-14 shrink-0 rounded-2xl bg-surface2 text-center text-xl outline-none"
                   />
                   <input
                     value={newCatName}
@@ -227,7 +227,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                     enterKeyHint="done"
                     placeholder="Название категории"
                     autoFocus
-                    className="h-12 flex-1 rounded-2xl bg-surface2 px-4 text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
+                    className="h-12 min-w-0 flex-1 rounded-2xl bg-surface2 px-4 text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">

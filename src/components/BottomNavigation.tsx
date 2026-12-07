@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDownLeft, ArrowUpRight, ChartNoAxesColumn, House, Plus, Settings, Wallet,
+  ArrowUp, ArrowDown, ChartNoAxesColumn, House, Plus, Settings, Wallet,
 } from "lucide-react";
 import type { TransactionType } from "../types";
 import { Sheet } from "./Sheet";
@@ -84,17 +84,17 @@ export function BottomNavigation({
       </nav>
 
       <Sheet open={menu} onClose={dismiss}>
-        <section role="dialog" aria-modal="true" aria-labelledby="new-operation-heading" className="px-5 pb-5">
+        <section role="dialog" aria-modal="true" aria-labelledby="new-operation-heading" className="px-5 pb-12">
           <h2 id="new-operation-heading" className="mb-4 text-center font-display text-[17px] font-semibold">
             Новая операция
           </h2>
           <div className="grid grid-cols-2 gap-3">
             <button ref={expenseButton} type="button" onClick={() => choose("expense")} className="press flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-expense-soft px-1 text-sm font-bold text-expense">
-              <ArrowUpRight aria-hidden="true" size={20} strokeWidth={2.5} />
+              <ArrowDown aria-hidden="true" size={20} strokeWidth={2.5} />
               Расход
             </button>
             <button type="button" onClick={() => choose("income")} className="press flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-income-soft px-1 text-sm font-bold text-income">
-              <ArrowDownLeft aria-hidden="true" size={20} strokeWidth={2.5} />
+              <ArrowUp aria-hidden="true" size={20} strokeWidth={2.5} />
               Доход
             </button>
           </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
-import type { Transaction, TransactionType } from "./types";
+import type { Transaction } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
 import { AddTransactionScreen } from "./components/AddTransactionScreen";
 import { AnalyticsScreen } from "./components/AnalyticsScreen";
@@ -16,7 +16,6 @@ function AppShell() {
   const { settings } = useAppStore();
   const [tab, setTab] = useState<WalletTab>("home");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
-  const [newType, setNewType] = useState<TransactionType>("expense");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [online, setOnline] = useState<boolean>(navigator.onLine);
@@ -50,10 +49,7 @@ function AppShell() {
     window.scrollTo(0, 0);
   };
 
-  const openNewTransaction = (type: TransactionType) => {
-    setNewType(type);
-    setOverlay("add");
-  };
+  const openNewTransaction = () => setOverlay("add");
 
   const openEdit = (tx: Transaction) => {
     setEditingTx(tx);
@@ -126,7 +122,7 @@ function AppShell() {
       <BottomNavigation tab={tab} onTab={openTab} onNewTransaction={openNewTransaction} />
 
       {/* overlays */}
-      {overlay === "add" && <AddTransactionScreen defaultType={newType} onClose={() => setOverlay(null)} />}
+      {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}
       {overlay === "edit" && editingTx && (
         <AddTransactionScreen
           initial={editingTx}

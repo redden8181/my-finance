@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, WifiOff } from "lucide-react";
+import { ChevronLeft, Plus, Settings, WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
 import type { Transaction, PlannedExpense } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
 import { AddTransactionScreen } from "./components/AddTransactionScreen";
-import { AnalyticsScreen } from "./components/AnalyticsScreen";
-import { BottomNavigation, type WalletTab } from "./components/BottomNavigation";
+import { AnalyticsScreen, type AnalyticsMode } from "./components/AnalyticsScreen";
 import { DebtsScreen } from "./components/DebtsScreen";
 import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 
+type WalletScreen = "home" | "plans" | "debts" | "analytics" | "settings";
 type Overlay = null | "add" | "edit" | "planned";
 
 function AppShell() {
   const { settings, plannedExpenses } = useAppStore();
-  const [tab, setTab] = useState<WalletTab>("home");
+  const [tab, setTab] = useState<WalletScreen>("home");
   const [plansView, setPlansView] = useState<"month" | "all">("all");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
+  const [analyticsMode, setAnalyticsMode] = useState<AnalyticsMode>("all");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editingPlan, setEditingPlan] = useState<{ plan: PlannedExpense; cycle: string } | null>(null);
@@ -45,10 +46,11 @@ function AppShell() {
     };
   }, []);
 
-  const openTab = (next: WalletTab, showHistory = false) => {
+  const openTab = (next: WalletScreen, showHistory = false, mode: AnalyticsMode = "all") => {
     if (next === tab) return;
     if (next === "plans") setPlansView("all");
     setOpenAnalyticsHistory(showHistory);
+    if (next === "analytics") setAnalyticsMode(mode);
     setTab(next);
     window.scrollTo(0, 0);
   };
@@ -90,7 +92,7 @@ function AppShell() {
           }}
         />
         <div className="relative flex items-center justify-between px-5 pb-2.5">
-          {(tab === "plans" || tab === "debts") ? (
+          {tab !== "home" ? (
             <button type="button" aria-label="Назад на главную" onClick={() => openTab("home")} className="press flex min-h-10 items-center gap-1.5 text-sm font-bold text-accent-ink">
               <ChevronLeft size={21} /> Главная
             </button>
@@ -106,18 +108,25 @@ function AppShell() {
               Кошелёк
             </p>
           </div>}
+          <div className="flex items-center gap-2">
           {!online && (
             <span className="animate-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-ink">
               <WifiOff size={12} />
               Офлайн
             </span>
           )}
+          {tab === "home" && <button type="button" onClick={() => openTab("settings")} aria-label="Настройки"
+            className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface/75 text-muted">
+            <Settings size={22} strokeWidth={2} />
+          </button>}
+          {tab === "analytics" && <span className="text-sm font-bold text-muted">Аналитика</span>}
+          </div>
         </div>
       </header>
 
       <main
         id="wallet-content"
-        className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
+        className={`relative z-10 flex-1 pt-2 ${tab === "home" ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(2rem+env(safe-area-inset-bottom))]"} ${tab === "settings" ? "" : "px-5"}`}
       >
         {tab === "home" && (
           <HomeScreen
@@ -125,19 +134,28 @@ function AppShell() {
             onOpenPlans={openPlans}
             onOpenDebts={() => openTab("debts")}
             onOpenHistory={() => openTab("analytics", true)}
+            onOpenAnalytics={(mode) => openTab("analytics", false, mode)}
             onAddPlanned={openNewPlan}
             onEditPlanned={openEditPlan}
           />
         )}
         {tab === "plans" && <PlansScreen initialView={plansView} onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
         {tab === "analytics" && (
-          <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} />
+          <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} initialMode={analyticsMode} />
         )}
         {tab === "debts" && <DebtsScreen embedded onClose={() => openTab("home")} />}
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
       </main>
 
-      <BottomNavigation tab={tab === "debts" ? "home" : tab} onTab={openTab} onNewTransaction={openNewTransaction} />
+      {tab === "home" && !overlay && <button type="button" onClick={openNewTransaction}
+        aria-label="Добавить операцию" aria-haspopup="dialog"
+        className="press glow-accent fixed z-40 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-accent text-on-accent ring-[3px] ring-surface shadow-lg focus-visible:outline-2 focus-visible:outline-accent"
+        style={{
+          right: "max(calc(env(safe-area-inset-right) + 1.25rem), calc((100vw - 430px) / 2 + 1.25rem))",
+          bottom: "calc(env(safe-area-inset-bottom) + 1.25rem)",
+        }}>
+        <Plus size={29} strokeWidth={2.8} aria-hidden="true" />
+      </button>}
 
       {/* overlays */}
       {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}

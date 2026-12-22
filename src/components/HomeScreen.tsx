@@ -30,6 +30,7 @@ export function HomeScreen({
   onOpenPlans,
   onOpenDebts,
   onOpenHistory,
+  onOpenAnalytics,
   onAddPlanned,
   onEditPlanned,
 }: {
@@ -37,6 +38,7 @@ export function HomeScreen({
   onOpenPlans: (view: "month" | "all") => void;
   onOpenDebts: () => void;
   onOpenHistory: () => void;
+  onOpenAnalytics: (mode: "all" | "income" | "expense") => void;
   onAddPlanned: () => void;
   onEditPlanned: (id: string, cycle: string) => void;
 }) {
@@ -109,47 +111,47 @@ export function HomeScreen({
           }}
         />
         <div className="relative p-5 pb-0">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            <p className="text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-              Общий баланс
-            </p>
-          </div>
-          <p className="mt-2 font-display text-[38px] leading-none font-bold tracking-tight">
-            {formatMoney(balance)}
-          </p>
+          <button type="button" aria-label="Общая аналитика" onClick={() => onOpenAnalytics("all")}
+            className="press block w-full text-left">
+            <span className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+              <span className="flex-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Общий баланс</span>
+              <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
+            </span>
+            <span className="mt-2 block font-display text-[38px] leading-none font-bold tracking-tight">{formatMoney(balance)}</span>
+          </button>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="min-w-0 rounded-2xl bg-income-soft px-3.5 py-3">
-              <div className="flex items-center gap-2">
+            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="press min-w-0 rounded-2xl bg-income-soft px-3.5 py-3 text-left">
+              <span className="flex items-center gap-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-income/20">
                   <TrendingUp size={15} className="text-income" strokeWidth={2.6} />
                 </span>
                 <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
                   Доходы
                 </span>
-              </div>
+              </span>
               <span className="mt-1.5 block text-[15px] leading-snug font-bold text-income tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.income)}
               </span>
-            </div>
-            <div className="min-w-0 rounded-2xl bg-expense-soft px-3.5 py-3">
-              <div className="flex items-center gap-2">
+            </button>
+            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="press min-w-0 rounded-2xl bg-expense-soft px-3.5 py-3 text-left">
+              <span className="flex items-center gap-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-expense/20">
                   <TrendingDown size={15} className="text-expense" strokeWidth={2.6} />
                 </span>
                 <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
                   Расходы
                 </span>
-              </div>
+              </span>
               <span className="mt-1.5 block text-[15px] leading-snug font-bold text-expense tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.expense)}
               </span>
-            </div>
+            </button>
           </div>
         </div>
 
-        <div className="relative mt-4 space-y-2.5 border-t border-line px-5 py-4 text-sm">
-          <div className="flex items-center justify-between">
+        <button type="button" aria-label="Итоги месяца в аналитике" onClick={() => onOpenAnalytics("all")} className="press relative mt-4 block w-full space-y-2.5 border-t border-line px-5 py-4 text-left text-sm">
+          <span className="flex items-center justify-between">
             <span className="font-medium text-muted">Итого за месяц</span>
             <span
               className={`flex items-center gap-1 font-bold tabular-nums ${
@@ -168,15 +170,15 @@ export function HomeScreen({
                 ))}
               {formatMoney(monthStats.net, true)}
             </span>
-          </div>
-          <div className="flex items-center justify-between">
+          </span>
+          <span className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-medium text-muted">
               <Package size={14} />
               Остаток за прошлый месяц
             </span>
             <span className="font-bold tabular-nums">{formatMoney(carryover)}</span>
-          </div>
-        </div>
+          </span>
+        </button>
       </section>
 
       <section className="animate-rise flex w-full items-center gap-1 rounded-[26px] border border-line bg-surface px-4 py-3" style={{ animationDelay: delay() }}>

@@ -8,7 +8,7 @@ import { formatMoney, MONTH_NAMES } from "../utils/format";
 import { ReportsScreen } from "./ReportsScreen";
 import { TransactionDayGroups } from "./TransactionDayGroups";
 
-type Mode = "all" | "expense" | "income";
+export type AnalyticsMode = "all" | "expense" | "income";
 
 const PALETTE = [
   "#d3ff4d", "#7bd5f5", "#ff9e7a", "#c9a7ff", "#ffd166",
@@ -60,9 +60,10 @@ function Donut({ segments }: { segments: { value: number; color: string }[] }) {
   );
 }
 
-export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
+export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode = "all" }: {
   onEdit: (tx: Transaction) => void;
   initialView?: "overview" | "history";
+  initialMode?: AnalyticsMode;
 }) {
   const { transactions, getCategoryById } = useAppStore();
   const now = new Date();
@@ -70,7 +71,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
   const [subTab, setSubTab] = useState<"overview" | "reports" | "history">(initialView);
   const [historyLimit, setHistoryLimit] = useState(30);
   const history = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
-  const [mode, setMode] = useState<Mode>("all");
+  const [mode, setMode] = useState<AnalyticsMode>(initialMode);
 
   const isCurrentMonth = cursor.year === now.getFullYear() && cursor.month === now.getMonth();
 
@@ -84,7 +85,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
     [transactions, cursor]
   );
 
-  const monthlyGroups = useMemo(() => groupTransactionsByDate(stats.list), [stats.list]);
+  const monthlyGroups = useMemo(() => groupTransactionsByDate(mode === "all" ? stats.list : stats.list.filter(tx => tx.type === mode)), [stats.list, mode]);
 
   const categoryRows = useMemo(() => {
     // Группировка по паре «категория + тип», чтобы долги
@@ -256,6 +257,8 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
             ).map(([id, label]) => (
               <button
                 key={id}
+                type="button"
+                aria-pressed={mode === id}
                 onClick={() => setMode(id)}
                 className={`relative z-10 h-9 rounded-full text-[13px] font-bold transition-colors ${
                   mode === id ? "text-on-accent" : "text-muted"
@@ -357,7 +360,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview" }: {
           </section>
 
           {/* transactions of month */}
-          {stats.list.length > 0 && (
+          {monthlyGroups.length > 0 && (
             <section className="animate-rise" style={{ animationDelay: "300ms" }}>
               <h2 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
                 Операции месяца

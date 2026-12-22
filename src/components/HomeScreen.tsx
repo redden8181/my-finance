@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Coins,
+  HandCoins,
   History,
   Package,
   Plus,
@@ -14,6 +15,7 @@ import {
 import { useAppStore } from "../store/StoreContext";
 import {
   getCarryover,
+  getDebtRemaining,
   getMonthStats,
 } from "../store/useStore";
 import type { Transaction } from "../types";
@@ -26,20 +28,40 @@ import { TransactionDayGroups } from "./TransactionDayGroups";
 export function HomeScreen({
   onEdit,
   onOpenPlans,
+  onOpenDebts,
   onOpenHistory,
   onAddPlanned,
   onEditPlanned,
 }: {
   onEdit: (tx: Transaction) => void;
   onOpenPlans: (view: "month" | "all") => void;
+  onOpenDebts: () => void;
   onOpenHistory: () => void;
   onAddPlanned: () => void;
   onEditPlanned: (id: string, cycle: string) => void;
 }) {
-  const { transactions, balance, futureExpenses, monthFutureExpenses } = useAppStore();
+  const { transactions, balance, futureExpenses, monthFutureExpenses, debts } = useAppStore();
   const monthPlannedTotal = totalFutureExpenses(monthFutureExpenses);
   const upcoming = futureExpenses.filter(item => item.daysUntil <= NOTICE_DAYS && item.goalSaved === undefined);
   const preview = upcoming.slice(0, 3);
+  const debtTotals = useMemo(() => {
+    const totals = { iOwe: 0, owedToMe: 0 };
+    for (const debt of debts) {
+      if (debt.isPaid) continue;
+      const remaining = Math.round(getDebtRemaining(debt, transactions) * 100);
+      if (debt.direction === "i_owe") totals.iOwe += remaining;
+      else if (debt.direction === "owed_to_me") totals.owedToMe += remaining;
+    }
+    return { iOwe: totals.iOwe / 100, owedToMe: totals.owedToMe / 100 };
+  }, [debts, transactions]);
+  const hasOutgoing = debtTotals.iOwe > 0;
+  const hasIncoming = debtTotals.owedToMe > 0;
+  const debtTone = hasOutgoing && !hasIncoming ? "outgoing" : hasIncoming && !hasOutgoing ? "incoming" : hasOutgoing && hasIncoming ? "mixed" : "neutral";
+  const debtColors = debtTone === "outgoing"
+    ? { card: "border-expense/25 bg-expense-soft", icon: "bg-expense/15 text-expense" }
+    : debtTone === "incoming"
+      ? { card: "border-income/25 bg-income-soft", icon: "bg-income/15 text-income" }
+      : { card: "border-line bg-surface", icon: "bg-accent-soft text-accent-ink" };
   const now = new Date();
   const monthStats = useMemo(
     () => getMonthStats(transactions, now.getFullYear(), now.getMonth()),
@@ -167,6 +189,33 @@ export function HomeScreen({
           className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">
           Все планы
           <ChevronRight size={17} aria-hidden="true" />
+        </button>
+      </section>
+
+      <section className="animate-rise" style={{ animationDelay: delay() }}>
+        <button type="button" onClick={onOpenDebts} aria-label="Личные долги" data-debt-tone={debtTone}
+          className={`press flex w-full items-center gap-3 rounded-[26px] border p-4 text-left ${debtColors.card}`}>
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${debtColors.icon}`}>
+            <HandCoins size={21} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold text-muted">Долги</span>
+            {debtTone === "neutral" ? (
+              <span className="mt-0.5 block font-display text-[21px] font-bold">Нет долгов</span>
+            ) : (
+              <span className={`mt-1 grid gap-x-3 gap-y-1.5 ${debtTone === "mixed" ? "grid-cols-2" : "grid-cols-1"}`}>
+                {hasOutgoing && <span className="min-w-0">
+                  <span className="block text-[11px] font-semibold text-expense">Я должен</span>
+                  <span className="block font-display text-[19px] font-bold text-expense tabular-nums [overflow-wrap:anywhere]">{formatMoney(debtTotals.iOwe)}</span>
+                </span>}
+                {hasIncoming && <span className="min-w-0">
+                  <span className="block text-[11px] font-semibold text-income">Мне должны</span>
+                  <span className="block font-display text-[19px] font-bold text-income tabular-nums [overflow-wrap:anywhere]">{formatMoney(debtTotals.owedToMe)}</span>
+                </span>}
+              </span>
+            )}
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-muted" />
         </button>
       </section>
 

@@ -123,6 +123,7 @@ function AppShell() {
           <HomeScreen
             onEdit={openEdit}
             onOpenPlans={openPlans}
+            onOpenDebts={() => openTab("debts")}
             onOpenHistory={() => openTab("analytics", true)}
             onAddPlanned={openNewPlan}
             onEditPlanned={openEditPlan}

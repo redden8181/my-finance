@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, Plus, Settings, WifiOff } from "lucide-react";
+import { House, Plus, Settings, WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
 import type { Transaction, PlannedExpense } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
@@ -92,11 +92,7 @@ function AppShell() {
           }}
         />
         <div className="relative flex items-center justify-between px-5 pb-2.5">
-          {tab !== "home" ? (
-            <button type="button" aria-label="Назад на главную" onClick={() => openTab("home")} className="press flex min-h-10 items-center gap-1.5 text-sm font-bold text-accent-ink">
-              <ChevronLeft size={21} /> Главная
-            </button>
-          ) : <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5">
             <span className="glow-accent flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-on-accent">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
@@ -107,7 +103,7 @@ function AppShell() {
             <p className="font-display text-[13px] font-semibold tracking-[0.28em] uppercase">
               Кошелёк
             </p>
-          </div>}
+          </div>
           <div className="flex items-center gap-2">
           {!online && (
             <span className="animate-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-ink">
@@ -126,7 +122,7 @@ function AppShell() {
 
       <main
         id="wallet-content"
-        className={`relative z-10 flex-1 pt-2 ${tab === "home" ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(2rem+env(safe-area-inset-bottom))]"} ${tab === "settings" ? "" : "px-5"}`}
+        className={`relative z-10 flex-1 pt-2 pb-[calc(6rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
         {tab === "home" && (
           <HomeScreen
@@ -147,14 +143,15 @@ function AppShell() {
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
       </main>
 
-      {tab === "home" && !overlay && <button type="button" onClick={openNewTransaction}
-        aria-label="Добавить операцию" aria-haspopup="dialog"
+      {!overlay && <button type="button" onClick={tab === "home" ? openNewTransaction : () => openTab("home")}
+        aria-label={tab === "home" ? "Добавить операцию" : "Назад на главную"}
+        aria-haspopup={tab === "home" ? "dialog" : undefined}
         className="press glow-accent fixed z-40 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-accent text-on-accent ring-[3px] ring-surface shadow-lg focus-visible:outline-2 focus-visible:outline-accent"
         style={{
           right: "max(calc(env(safe-area-inset-right) + 1.25rem), calc((100vw - 430px) / 2 + 1.25rem))",
           bottom: "calc(env(safe-area-inset-bottom) + 1.25rem)",
         }}>
-        <Plus size={29} strokeWidth={2.8} aria-hidden="true" />
+        {tab === "home" ? <Plus size={29} strokeWidth={2.8} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
       </button>}
 
       {/* overlays */}

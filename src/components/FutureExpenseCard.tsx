@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, Landmark, Pencil, Repeat, Trash2 } from "lucide-react";
+import { Check, Landmark, Pencil, PiggyBank, Repeat, Trash2 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
-import { NOTICE_DAYS, type FutureExpense } from "../store/futureExpenses";
+import { NOTICE_DAYS, savingsProgress, type FutureExpense } from "../store/futureExpenses";
 import { formatDateFull, formatDateShort, formatMoney, pluralize } from "../utils/format";
 import { parseLoanAmount } from "../store/loans";
 import { Sheet } from "./Sheet";
@@ -31,12 +31,14 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actualText, setActualText] = useState(String(item.amount).replace(".", ","));
   const loan = item.source === "loan";
+  const goal = item.goalSaved !== undefined;
+  const savings = savingsProgress(item, new Date());
   const canPay = !item.monthly || item.daysUntil <= NOTICE_DAYS;
-  const actual = loan ? parseLoanAmount(actualText) : item.amount;
+  const actual = loan || goal ? parseLoanAmount(actualText) : item.amount;
   const cat = getCategoryById(item.categoryId);
   const title = item.title || cat?.name || "Платёж";
   const icon = cat?.icon || "🏷️";
-  const fill = URGENCY_FILL[item.level];
+  const fill = goal ? "bg-emerald-500" : URGENCY_FILL[item.level];
   const due = item.dueDate.toISOString();
 
   return (
@@ -53,6 +55,9 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
             <span className="mt-0.5 block text-xs font-medium text-muted">
               {item.daysUntil > NOTICE_DAYS ? formatDateFull(due) : formatDateShort(due)} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
             </span>
+            {goal && <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
+              <PiggyBank size={12} aria-hidden="true" /> Цель накоплений
+            </span>}
             {item.monthly && (
               <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
                 {loan ? <Landmark size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />} {loan ? "По графику кредита" : "Каждый месяц"}
@@ -60,11 +65,20 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
             )}
           </span>
           <span className="max-w-[38%] shrink-0 text-right text-[11px] font-semibold leading-tight text-muted">
-            {dueLabel(item.daysUntil)}
+            {goal && item.daysUntil < 0 ? "Срок прошёл" : dueLabel(item.daysUntil)}
           </span>
         </span>
+        {goal && (
+          <span className="mt-2 block text-[11px] font-semibold leading-relaxed text-muted">
+            <span className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
+              <span>Отложено <b className="tabular-nums text-income">{formatMoney(savings.saved)}</b></span>
+              <span>{savings.remaining === 0 ? "Цель достигнута" : `Осталось ${formatMoney(savings.remaining)}`}</span>
+            </span>
+            {savings.remaining > 0 && <span className="mt-0.5 block">{item.daysUntil > 0 ? `Откладывать ~${formatMoney(savings.perMonth)}/мес.` : "Осталось накопить к сроку"}</span>}
+          </span>
+        )}
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-surface2">
-          <span className={`block h-full rounded-full ${fill}`} style={{ width: `${item.progress * 100}%` }} />
+          <span className={`block h-full rounded-full ${fill}`} style={{ width: `${(goal ? savings.progress : item.progress) * 100}%` }} />
         </span>
       </button>
 
@@ -72,21 +86,27 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
         <div className="animate-pop text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] border border-line bg-surface2 text-3xl">{icon}</span>
           <h3 className="mt-4 font-display text-[17px] font-semibold">
-            {!canPay ? "Будущий платёж" : item.monthly ? `Отметить платёж за ${formatDateShort(due)}?` : "Уже потратили?"}
+            {goal ? "Цель накоплений" : !canPay ? "Будущий платёж" : item.monthly ? `Отметить платёж за ${formatDateShort(due)}?` : "Уже потратили?"}
           </h3>
           <p className="mt-2 text-sm font-medium text-muted">
             {title} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
           </p>
           <p className="mt-1 text-xs font-medium text-muted">
             Срок: {formatDateFull(due)}
-            {canPay ? " · расход запишется в историю" : " · станет доступен к оплате за 10 дней"}
+            {goal ? " · накопления не списываются с баланса" : canPay ? " · расход запишется в историю" : " · станет доступен к оплате за 10 дней"}
           </p>
-          {loan && canPay && (
+          {goal && (
+            <p className="mt-3 rounded-xl bg-surface2 p-3 text-sm text-muted">
+              Отложено {formatMoney(savings.saved)} из {formatMoney(item.amount)}
+              <span className="block text-xs mt-1">Измени сумму накоплений через «Изменить цель». Подтверди расход только после покупки.</span>
+            </p>
+          )}
+          {(loan || goal) && canPay && (
             <label className="mt-4 block text-left text-xs font-semibold text-muted">
-              Фактически внесено, ₽
+              {goal ? "Фактически потрачено, ₽" : "Фактически внесено, ₽"}
               <input inputMode="decimal" value={actualText} onChange={(e) => setActualText(e.target.value)}
                 className="mt-1 h-12 w-full rounded-2xl border border-line bg-surface2 px-4 text-base font-semibold text-ink outline-none focus:border-accent" />
-              <span className="mt-2 block font-medium">Подтверждай, только если банк засчитал этот взнос. Другие суммы по графику не изменятся.</span>
+              {loan && <span className="mt-2 block font-medium">Подтверждай, только если банк засчитал этот взнос. Другие суммы по графику не изменятся.</span>}
             </label>
           )}
           <div className="mt-5 grid gap-2">
@@ -100,7 +120,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
               disabled={actual === null}
               className="press flex h-13 items-center justify-center gap-2 rounded-2xl bg-income text-[15px] font-bold text-on-accent disabled:opacity-40"
             >
-              <Check size={18} strokeWidth={3} /> {item.monthly ? "Да, оплатил" : "Да, потратил"}
+              <Check size={18} strokeWidth={3} /> {goal ? "Завершить цель и записать расход" : item.monthly ? "Да, оплатил" : "Да, потратил"}
             </button>
             )}
             {item.source === "plan" && (
@@ -108,7 +128,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
                 setOpen(false);
                 onEditPlanned(item.id, item.cycle);
               }} className="press flex h-13 items-center justify-center gap-2 rounded-2xl border border-line bg-surface2 text-[15px] font-bold text-ink">
-                <Pencil size={16} /> Изменить план
+                <Pencil size={16} /> {goal ? "Изменить цель" : "Изменить план"}
               </button>
             )}
             {!loan && (

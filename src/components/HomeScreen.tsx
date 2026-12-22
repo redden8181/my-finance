@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -21,12 +21,32 @@ import {
   getMonthStats,
 } from "../store/useStore";
 import type { Transaction } from "../types";
-import { formatMoney, toISODate } from "../utils/format";
+import { formatMoney, formatDateFull, toISODate } from "../utils/format";
 import { currentWeekTransactions, groupTransactionsByDate } from "../store/transactionHistory";
-import { NOTICE_DAYS } from "../store/futureExpenses";
+import { NOTICE_DAYS, EXPENSE_GROUPS, expenseGroup, totalFutureExpenses, type FutureExpense } from "../store/futureExpenses";
+import { Sheet } from "./Sheet";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { Sparkline } from "./Sparkline";
 import { TransactionDayGroups } from "./TransactionDayGroups";
+
+function ExpenseGroups({ items, onEditPlanned }: {
+  items: FutureExpense[]; onEditPlanned: (id: string, cycle: string) => void;
+}) {
+  return <div className="space-y-3">
+    {EXPENSE_GROUPS.map(group => {
+      const entries = items.filter(item => expenseGroup(item) === group.key);
+      if (!entries.length) return null;
+      return <div key={group.key} className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-semibold text-muted">
+          <span>{group.title}</span><span className="tabular-nums">{formatMoney(totalFutureExpenses(entries))}</span>
+        </div>
+        {entries.map((item, index) => (
+          <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
+        ))}
+      </div>;
+    })}
+  </div>;
+}
 
 export function HomeScreen({
   onEdit,
@@ -41,18 +61,15 @@ export function HomeScreen({
   onAddPlanned: () => void;
   onEditPlanned: (id: string, cycle: string) => void;
 }) {
-  const { transactions, balance, futureExpenses, debts, plannedTotal } = useAppStore();
+  const { transactions, balance, futureExpenses, monthFutureExpenses, debts, plannedTotal } = useAppStore();
 
   const [laterExpanded, setLaterExpanded] = useState(true);
-  const futureSection = useRef<HTMLElement>(null);
+  const [monthBreakdown, setMonthBreakdown] = useState(false);
+  const monthPlannedTotal = totalFutureExpenses(monthFutureExpenses);
   const upcoming = futureExpenses.filter(item => item.daysUntil <= NOTICE_DAYS);
   const later = futureExpenses.filter(item => item.daysUntil > NOTICE_DAYS);
-  const upcomingTotal = upcoming.reduce((sum, item) => sum + item.amount, 0);
-  const laterTotal = later.reduce((sum, item) => sum + item.amount, 0);
-  const showBreakdown = () => {
-    setLaterExpanded(true);
-    futureSection.current?.scrollIntoView?.({ block: "start" });
-  };
+  const upcomingTotal = totalFutureExpenses(upcoming);
+  const laterTotal = totalFutureExpenses(later);
   const now = new Date();
   const monthStats = useMemo(
     () => getMonthStats(transactions, now.getFullYear(), now.getMonth()),
@@ -180,24 +197,46 @@ export function HomeScreen({
             </span>
             <span className="font-bold tabular-nums">{formatMoney(carryover)}</span>
           </div>
-          {plannedTotal > 0 && (
-            <button type="button" onClick={showBreakdown} aria-label="Расшифровка будущих трат"
-              aria-controls="future-expenses-list"
+          <button type="button" onClick={() => setMonthBreakdown(true)} aria-label="Расшифровка планов за месяц"
               className="press flex min-h-11 w-full items-center justify-between gap-2 text-left">
               <span className="flex items-center gap-1.5 font-medium text-muted">
                 <Target size={14} />
-                Будущие траты
+                Запланировано на месяц
               </span>
               <span className="flex items-center gap-1 font-bold text-accent-ink tabular-nums">
-                {formatMoney(plannedTotal)}
+                {formatMoney(monthPlannedTotal)}
                 <ChevronRight size={16} aria-hidden="true" />
               </span>
             </button>
-          )}
         </div>
       </section>
 
-      <section ref={futureSection} id="future-expenses-list" aria-labelledby="future-expenses"
+      <Sheet open={monthBreakdown} onClose={() => setMonthBreakdown(false)}>
+        <div className="space-y-3">
+          <div className="text-center">
+            <p className="text-xs font-semibold text-muted">Неоплаченные планы · {now.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })}</p>
+            <p className="mt-1 font-display text-2xl font-bold">{formatMoney(monthPlannedTotal)}</p>
+          </div>
+          {monthFutureExpenses.length === 0 && <p className="text-center text-sm text-muted">На этот месяц больше нет запланированных расходов.</p>}
+          {EXPENSE_GROUPS.map(group => {
+            const entries = monthFutureExpenses.filter(item => expenseGroup(item) === group.key);
+            if (!entries.length) return null;
+            return <div key={group.key} className="rounded-2xl border border-line bg-surface2 p-3">
+              <div className="mb-2 flex justify-between gap-2 text-xs font-bold"><span>{group.title}</span><span className="tabular-nums">{formatMoney(totalFutureExpenses(entries))}</span></div>
+              {entries.map(item => (
+                <div key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} className="flex justify-between gap-2 border-t border-line py-2 text-xs">
+                  <span className="min-w-0 break-words"><span className="block font-semibold">{item.title || "Платёж"}</span><span className="text-muted">{formatDateFull(item.dueDate.toISOString())}</span></span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.amount)}</span>
+                </div>
+              ))}
+            </div>;
+          })}
+          <p className="text-[11px] text-muted">Только даты текущего месяца. Цели накоплений не являются долгом, а планы не списывают баланс.</p>
+          <button type="button" onClick={() => setMonthBreakdown(false)} className="press h-12 w-full rounded-2xl bg-surface2 font-bold text-muted">Закрыть</button>
+        </div>
+      </Sheet>
+
+      <section id="future-expenses-list" aria-labelledby="future-expenses"
         className="animate-rise scroll-mt-24" style={{ animationDelay: delay() }}>
         <div className="mb-2.5 flex items-center justify-between px-1">
           <h2 id="future-expenses" className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
@@ -220,6 +259,10 @@ export function HomeScreen({
           </p>
         ) : (
           <div className="space-y-3">
+            <div className="flex justify-between gap-2 rounded-2xl border border-line bg-surface px-3 py-3 text-[13px] font-semibold">
+              <span>Всего запланировано</span>
+              <span className="text-accent-ink font-bold tabular-nums">{formatMoney(plannedTotal)}</span>
+            </div>
             <div className="flex items-center justify-between gap-2 px-1 text-xs font-semibold text-muted">
               <span>Ближайшие · {upcoming.length}</span>
               <span className="font-bold tabular-nums text-ink">{formatMoney(upcomingTotal)}</span>
@@ -229,11 +272,7 @@ export function HomeScreen({
                 В ближайшие 10 дней нет платежей.
               </p>
             ) : (
-              <div className="space-y-2.5">
-                {upcoming.map((item, index) => (
-                  <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
-                ))}
-              </div>
+              <ExpenseGroups items={upcoming} onEditPlanned={onEditPlanned} />
             )}
             {later.length > 0 && (
               <div className="space-y-2.5">
@@ -248,15 +287,13 @@ export function HomeScreen({
                 </button>
                 {laterExpanded && (
                   <div id="later-expenses" className="space-y-2.5">
-                    {later.map((item, index) => (
-                      <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
-                    ))}
+                    <ExpenseGroups items={later} onEditPlanned={onEditPlanned} />
                   </div>
                 )}
               </div>
             )}
             <p className="px-1 text-[11px] leading-relaxed text-muted">
-              В сумме все планы и ближайший неоплаченный платёж каждой регулярной траты или кредита. Баланс изменится только после оплаты.
+              В общем итоге все разовые планы, цели (полная стоимость) и ближайший неоплаченный платёж каждого обязательства. Отложенные деньги не списываются с баланса.
             </p>
           </div>
         )}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getFutureExpenses, recordFutureExpense } from "../src/store/futureExpenses.ts";
+import { getFutureExpenses, getMonthFutureExpenses, recordFutureExpense, expenseGroup, savingsProgress, totalFutureExpenses } from "../src/store/futureExpenses.ts";
 
 const day = (month, date, year = 2026) => new Date(year, month - 1, date, 12);
 const basePlan = (id, dueDate) => ({
@@ -103,4 +103,46 @@ test("rescheduling the next cycle keeps earlier payments and original day throug
   assert.equal(rescheduled.transactions[0].amount, 1500);
   const febPaid = recordFutureExpense(rescheduled, feb, day(2,23,2027), "paid-feb");
   assert.equal(getFutureExpenses(febPaid, day(2,23,2027), true)[0].cycle, "2027-03-31");
+});
+
+test("month summary excludes next month's payments and long-term goals; shows saved progress separately", () => {
+  const now = day(12, 22);
+  const vacation = {...basePlan("Отпуск", day(6,22,2027)), amount:120000, goalSaved:30000};
+  const data = { transactions: [], plannedExpenses: [
+    {...plan("Интернет", day(1,15,2027)), amount:2000},
+    {...basePlan("Стрижка", day(12,28)), amount:1500},
+    vacation,
+  ] };
+  const full = getFutureExpenses(data, now, true);
+  assert.equal(totalFutureExpenses(full), 123500);
+  assert.equal(totalFutureExpenses(getMonthFutureExpenses(data, now)), 1500);
+  assert.deepEqual(full.map(expenseGroup), ["oneOff", "regular", "goal"]);
+  const item = full.find(x => x.title === "Отпуск");
+  assert.deepEqual(savingsProgress(item, now), { saved:30000, remaining:90000, months:6, progress:0.25, perMonth:15000 });
+  assert.equal(data.transactions.length,0);
+  const savedMore = {...data, plannedExpenses: data.plannedExpenses.map(x => x.id === "Отпуск" ? {...x, goalSaved:45000} : x)};
+  assert.equal(getFutureExpenses(savedMore,now,true).find(x=>x.title==="Отпуск").goalSaved,45000);
+  assert.equal(savedMore.transactions.length,0);
+  const paid = recordFutureExpense(savedMore, item, day(6,22,2027), "vacation", 115000);
+  assert.equal(paid.transactions[0].amount,115000);
+  assert.equal(paid.plannedExpenses.some(x=>x.id==="Отпуск"),false);
+  assert.equal(recordFutureExpense(paid,item,day(6,22,2027),"duplicate"),paid);
+});
+
+test("month breakdown includes overdue monthly plan's current occurrence and unpaid month loan rows without duplicating linked plan", () => {
+  const now = day(12,22);
+  const link = plan("Linked", day(11,10));
+  const data = { transactions: [], plannedExpenses: [link, plan("Аренда",day(10,15)), basePlan("Разовая",day(12,30))], loans: [
+    {id:"loan",title:"Кредит",categoryId:"cat-other-out",linkedSource:{source:"plan",id:link.id},schedule:[
+      {id:"nov",dueDate:"2026-11-10",amount:100},
+      {id:"dec",dueDate:"2026-12-10",amount:200},
+      {id:"dec2",dueDate:"2026-12-25",amount:300},
+      {id:"decpaid",dueDate:"2026-12-26",amount:400,paidAt:day(12,21).toISOString()},
+      {id:"jan",dueDate:"2027-01-10",amount:500}
+    ]}
+  ] };
+  const month = getMonthFutureExpenses(data,now);
+  assert.deepEqual(month.map(x=>x.id),["dec","Аренда","dec2","Разовая"]);
+  assert.equal(totalFutureExpenses(month),3500);
+  assert.deepEqual(getFutureExpenses(data,now,true).map(x=>x.id),["Аренда","nov","Разовая"]);
 });

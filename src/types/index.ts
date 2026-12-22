@@ -59,6 +59,8 @@ export interface PlannedExpense {
   repeat?: "monthly";
   dueDay?: number; // исходный день, даже если следующий месяц короче
   lastPaidDueDate?: string;
+  /** Накопительная цель: сумма, отложенная вручную, включая 0. Не операция. */
+  goalSaved?: number;
 }
 
 export interface MonthlyReport {

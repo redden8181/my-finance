@@ -15,7 +15,7 @@ import type {
   TransactionType,
 } from "../types";
 import { monthKeyOf, toISODate } from "../utils/format";
-import { getFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
+import { getFutureExpenses, getMonthFutureExpenses, totalFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
 
 import { normalizeLoanSchedule, preserveLoanSchedule, recordLoanPayment, updateLoanRow } from "./loans";
 
@@ -421,7 +421,7 @@ export function useStore() {
       setData((prev) => ({
         ...prev,
         plannedExpenses: prev.plannedExpenses.map((p) => p.id === id
-          ? { ...p, ...planned, repeat: planned.repeat, dueDay: planned.dueDay }
+          ? { ...p, ...planned, repeat: planned.repeat, dueDay: planned.dueDay, goalSaved: planned.goalSaved }
           : p),
       }));
     },
@@ -684,8 +684,12 @@ export function useStore() {
     const [year, month, day] = today.split("-").map(Number);
     return getFutureExpenses(data, new Date(year, month - 1, day, 12), true);
   }, [data, today]);
+  const monthFutureExpenses = useMemo(() => {
+    const [year, month, day] = today.split("-").map(Number);
+    return getMonthFutureExpenses(data, new Date(year, month - 1, day, 12));
+  }, [data, today]);
   const balance = useMemo(() => getBalance(data.transactions), [data.transactions]);
-  const plannedTotal = futureExpenses.reduce((sum, item) => sum + item.amount, 0);
+  const plannedTotal = totalFutureExpenses(futureExpenses);
 
   return {
     transactions: data.transactions,
@@ -702,6 +706,7 @@ export function useStore() {
     payLoanInstallment,
     stopRegularReminder,
     futureExpenses,
+    monthFutureExpenses,
     balance,
     plannedTotal,
     addPlannedExpense,

@@ -14,6 +14,7 @@ export interface FutureExpense {
   amount: number;
   categoryId: string;
   monthly: boolean;
+  goalSaved?: number;
   dueDate: Date;
   cycle: string;
   daysUntil: number;
@@ -34,7 +35,7 @@ function nextMonth(date: Date): Date {
 }
 
 function visible(
-  item: Pick<FutureExpense, "source" | "id" | "title" | "amount" | "categoryId" | "monthly" | "loanId">,
+  item: Pick<FutureExpense, "source" | "id" | "title" | "amount" | "categoryId" | "monthly" | "loanId" | "goalSaved">,
   dueDate: Date,
   today: Date,
   includeLater = false,
@@ -56,7 +57,9 @@ function fromPlan(plan: PlannedExpense, today: Date, includeLater = false): Futu
   const due = paid && calendarStamp(first) <= calendarStamp(paid)
     ? monthlyDate(nextMonth(paid), plan.dueDay ?? first.getDate())
     : first;
-  return visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly }, due, today, includeLater);
+  const goalSaved = !monthly && typeof plan.goalSaved === "number" && Number.isFinite(plan.goalSaved)
+    ? Math.max(0, plan.goalSaved) : undefined;
+  return visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly, goalSaved }, due, today, includeLater);
 }
 
 function fromTransaction(tx: Transaction, today: Date, includeLater = false): FutureExpense | null {
@@ -94,6 +97,60 @@ export function getFutureExpenses(data: ExpenseData, today: Date, includeLater =
     .sort((a, b) => a.cycle.localeCompare(b.cycle));
 }
 
+export type ExpenseGroup = "regular" | "oneOff" | "goal";
+
+export const EXPENSE_GROUPS: { key: ExpenseGroup; title: string }[] = [
+  { key: "regular", title: "Обязательные" },
+  { key: "oneOff", title: "Разовые" },
+  { key: "goal", title: "Накопления" },
+];
+
+export function expenseGroup(item: FutureExpense): ExpenseGroup {
+  return item.goalSaved !== undefined ? "goal" : item.monthly ? "regular" : "oneOff";
+}
+
+/** Суммы на карточке и в её расшифровке всегда берутся из тех же строк. */
+export function totalFutureExpenses(items: FutureExpense[]): number {
+  return items.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
+}
+
+/** Расшифровка за календарный месяц, в том числе неоплаченные строки
+ * графика кредита за этот месяц, даже если его ближайший взнос просрочен.
+ * Это прогноз, а не список кнопок оплаты. */
+export function getMonthFutureExpenses(data: ExpenseData, today: Date): FutureExpense[] {
+  const month = toISODate(today).slice(0, 7);
+  const basic = getFutureExpenses(data, today, true).filter(item => item.source !== "loan" && item.cycle.startsWith(month));
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1, 12);
+  for (const plan of data.plannedExpenses) {
+    if (plan.repeat !== "monthly" || isLinked(data, "plan", plan.id)) continue;
+    const next = fromPlan(plan, today, true);
+    if (!next || next.cycle.slice(0, 7) >= month) continue;
+    const due = monthlyDate(monthStart, plan.dueDay ?? new Date(plan.dueDate).getDate());
+    const item = visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly: true }, due, today, true);
+    if (item) basic.push(item);
+  }
+  for (const loan of data.loans ?? []) {
+    if (loan.closedAt) continue;
+    for (const row of loan.schedule) {
+      if (row.paidAt || !row.dueDate.startsWith(month)) continue;
+      const due = loanDate(row.dueDate);
+      if (!due) continue;
+      const item = visible({ source: "loan", loanId: loan.id, id: row.id, title: loan.title, amount: row.amount, categoryId: loan.categoryId, monthly: true }, due, today, true);
+      if (item) basic.push(item);
+    }
+  }
+  return basic.sort((a, b) => a.cycle.localeCompare(b.cycle));
+}
+
+export function savingsProgress(item: FutureExpense, today: Date) {
+  const saved = item.goalSaved ?? 0;
+  const remaining = Math.max(0, Math.round((item.amount - saved) * 100) / 100);
+  const due = item.dueDate;
+  const months = Math.max(1, (due.getFullYear() - today.getFullYear()) * 12
+    + due.getMonth() - today.getMonth() + (due.getDate() > today.getDate() ? 1 : 0));
+  return { saved, remaining, months, progress: Math.max(0, Math.min(1, item.amount > 0 ? saved / item.amount : 0)), perMonth: Math.ceil(remaining / months) };
+}
+
 type Target = Pick<FutureExpense, "source" | "id" | "cycle" | "loanId">;
 
 export function recordFutureExpense<T extends ExpenseData>(data: T, target: Target, now: Date, expenseId: string, actual?: number): T {
@@ -111,10 +168,13 @@ export function recordFutureExpense<T extends ExpenseData>(data: T, target: Targ
   // Повторный клик или старое окно подтверждения не могут оплатить другой месяц.
   if (!current || current.cycle !== target.cycle) return data;
 
+  const amount = current.goalSaved !== undefined && actual !== undefined
+    ? Math.round(actual * 100) / 100 : current.amount;
+  if (!Number.isFinite(amount) || amount <= 0) return data;
   const date = now.toISOString();
   const lastPaidDueDate = current.dueDate.toISOString();
   const payment: Transaction = {
-    id: expenseId, date, createdAt: date, type: "expense", amount: current.amount,
+    id: expenseId, date, createdAt: date, type: "expense", amount,
     categoryId: current.categoryId, comment: current.title,
     flag: current.monthly ? "regular" : "planned",
     ...(current.monthly ? { recurrencePeriod: "monthly" } : {}),

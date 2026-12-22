@@ -34,7 +34,12 @@ export function AddPlannedScreen({ onClose, initial }: {
   const [expr, setExpr] = useState(initial ? String(initial.plan.amount).replace(".", ",") : "");
   const [title, setTitle] = useState(initial?.plan.title ?? "");
   const [categoryId, setCategoryId] = useState(initial?.plan.categoryId ?? "");
-  const [monthly, setMonthly] = useState(initial?.plan.repeat === "monthly");
+  const [kind, setKind] = useState<"once" | "monthly" | "goal">(
+    initial?.plan.repeat === "monthly" ? "monthly" : initial?.plan.goalSaved !== undefined ? "goal" : "once"
+  );
+  const monthly = kind === "monthly";
+  const goal = kind === "goal";
+  const [savedText, setSavedText] = useState(initial?.plan.goalSaved !== undefined ? String(initial.plan.goalSaved).replace(".", ",") : "");
   const [dateVal, setDateVal] = useState(initial?.cycle ?? isoFromDays(7));
   const [padVisible, setPadVisible] = useState(!initial);
   const [creatingCat, setCreatingCat] = useState(false);
@@ -47,7 +52,9 @@ export function AddPlannedScreen({ onClose, initial }: {
   const today = toISODate(new Date());
   const minDate = initial && initial.cycle < today ? initial.cycle : today;
   const lastPaidCycle = initial?.plan.lastPaidDueDate ? toISODate(new Date(initial.plan.lastPaidDueDate)) : null;
-  const valid = result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId) && dateVal >= minDate && (!monthly || !lastPaidCycle || dateVal > lastPaidCycle);
+  const savedAmount = savedText.trim() === "" ? 0 : /^\d+(?:[,.]\d{0,2})?$/.test(savedText)
+    ? Number(savedText.replace(",", ".")) : NaN;
+  const valid = (!goal || (Number.isFinite(savedAmount) && savedAmount >= 0 && savedAmount < 1e10)) && result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId) && dateVal >= minDate && (!monthly || !lastPaidCycle || dateVal > lastPaidCycle);
 
   const handleKey = (key: string) => {
     setExpr((prev) => {
@@ -98,6 +105,7 @@ export function AddPlannedScreen({ onClose, initial }: {
       amount: result,
       categoryId,
       dueDate: new Date(y, m - 1, d, 12, 0, 0).toISOString(),
+      ...(goal ? { goalSaved: savedAmount } : {}),
       ...(monthly ? { repeat: "monthly" as const, dueDay: initial?.plan.repeat === "monthly" && initial.cycle === dateVal
         ? initial.plan.dueDay ?? d : d } : {}),
     };
@@ -153,25 +161,38 @@ export function AddPlannedScreen({ onClose, initial }: {
             className="h-12.5 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-muted focus:border-accent"
           />
 
-          <div role="group" aria-label="Повтор траты" className="grid grid-cols-2 gap-2">
-            {([false, true] as const).map((repeat) => (
-              <button
-                key={String(repeat)}
-                aria-pressed={monthly === repeat}
-                onClick={() => setMonthly(repeat)}
-                className={`press min-h-11 rounded-2xl border text-sm font-bold ${monthly === repeat
-                  ? "border-accent bg-accent-soft text-accent-ink"
-                  : "border-line bg-surface text-muted"}`}
-              >
-                {repeat ? "Каждый месяц" : "Один раз"}
+          <div role="group" aria-label="Тип будущей траты" className="grid grid-cols-3 gap-2">
+            {([
+              { value: "once", label: "Разовая" },
+              { value: "monthly", label: "Каждый месяц" },
+              { value: "goal", label: "Накопление" },
+            ] as const).map(option => (
+              <button key={option.value} type="button" aria-pressed={kind === option.value}
+                onClick={() => setKind(option.value)}
+                className={`press min-h-11 rounded-2xl border px-1 text-[12px] leading-tight font-bold ${kind === option.value
+                  ? "border-accent bg-accent-soft text-accent-ink" : "border-line bg-surface text-muted"}`}>
+                {option.label}
               </button>
             ))}
           </div>
+          {goal && (
+            <label className="block rounded-2xl border border-line bg-surface p-3">
+              <span className="text-xs font-semibold text-muted">Уже отложено, ₽</span>
+              <input aria-label="Уже отложено" inputMode="decimal" value={formatAmountInput(savedText)}
+                placeholder="0" onChange={event => {
+                  const value = event.target.value.replace(/\s/g, "");
+                  if (/^\d{0,12}(?:[,.]\d{0,2})?$/.test(value)) setSavedText(value);
+                }}
+                onFocus={() => setPadVisible(false)}
+                className="mt-1 h-10 w-full rounded-xl bg-surface2 px-3 text-base font-semibold outline-none focus:ring-1 focus:ring-accent" />
+              <span className="mt-1 block text-[11px] text-muted">Учитывается только прогресс. Деньги не списываются с баланса.</span>
+            </label>
+          )}
 
           {/* срок */}
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-              {monthly ? initial ? "Дата следующего платежа" : "Дата первого платежа" : "Когда планируете"}
+              {goal ? "К какому сроку накопить" : monthly ? initial ? "Дата следующего платежа" : "Дата первого платежа" : "Когда планируете"}
             </p>
             <div className="flex items-center gap-2">
               {QUICK_DAYS.map((q) => {
@@ -201,7 +222,7 @@ export function AddPlannedScreen({ onClose, initial }: {
                 <CalendarDays size={16} />
                 <input
                   type="date"
-                  aria-label={monthly ? "Дата первого платежа" : "Дата траты"}
+                  aria-label={goal ? "Срок накопления" : monthly ? "Дата платежа" : "Дата траты"}
                   value={dateVal}
                   min={minDate}
                   onFocus={() => setPadVisible(false)}
@@ -297,6 +318,7 @@ export function AddPlannedScreen({ onClose, initial }: {
           </div>
 
           <p className="rounded-xl bg-surface2/60 px-3 py-2.5 text-[11px] leading-relaxed font-medium text-muted">
+            {goal ? "Цель считается планом, а не долгом. " : ""}
             {monthly ? "Платёж будет в разделе «Позже», а за 10 дней появится в ближайших. " : ""}
             Баланс изменится только после подтверждения расхода.
           </p>
@@ -349,7 +371,7 @@ export function AddPlannedScreen({ onClose, initial }: {
             }`}
           >
             <Check size={18} strokeWidth={3.2} />
-            {initial ? "Сохранить" : "Запланировать"}
+            {initial ? "Сохранить" : goal ? "Создать цель" : "Запланировать"}
           </button>
         )}
       </div>

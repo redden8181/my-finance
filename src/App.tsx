@@ -16,7 +16,7 @@ type Overlay = null | "add" | "edit" | "planned";
 function AppShell() {
   const { settings, plannedExpenses } = useAppStore();
   const [tab, setTab] = useState<WalletTab>("home");
-  const [plansView, setPlansView] = useState<"month" | "all" | null>(null);
+  const [plansView, setPlansView] = useState<"month" | "all">("all");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -46,14 +46,14 @@ function AppShell() {
   }, []);
 
   const openTab = (next: WalletTab, showHistory = false) => {
-    if (next === tab && !plansView) return;
-    setPlansView(null);
+    if (next === tab) return;
+    if (next === "plans") setPlansView("all");
     setOpenAnalyticsHistory(showHistory);
     setTab(next);
     window.scrollTo(0, 0);
   };
 
-  const openPlans = (view: "month" | "all") => { setPlansView(view); window.scrollTo(0, 0); };
+  const openPlans = (view: "month" | "all") => { setPlansView(view); setTab("plans"); window.scrollTo(0, 0); };
   const openNewPlan = () => { setEditingPlan(null); setOverlay("planned"); };
   const openEditPlan = (id: string, cycle: string) => {
     const plan = plannedExpenses.find(item => item.id === id);
@@ -90,7 +90,7 @@ function AppShell() {
           }}
         />
         <div className="relative flex items-center justify-between px-5 pb-2.5">
-          {plansView ? (
+          {(tab === "plans" || tab === "debts") ? (
             <button type="button" aria-label="Назад на главную" onClick={() => openTab("home")} className="press flex min-h-10 items-center gap-1.5 text-sm font-bold text-accent-ink">
               <ChevronLeft size={21} /> Главная
             </button>
@@ -119,7 +119,7 @@ function AppShell() {
         id="wallet-content"
         className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
-        {tab === "home" && !plansView && (
+        {tab === "home" && (
           <HomeScreen
             onEdit={openEdit}
             onOpenPlans={openPlans}
@@ -129,7 +129,7 @@ function AppShell() {
             onEditPlanned={openEditPlan}
           />
         )}
-        {tab === "home" && plansView && <PlansScreen initialView={plansView} onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
+        {tab === "plans" && <PlansScreen initialView={plansView} onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
         {tab === "analytics" && (
           <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} />
         )}
@@ -137,7 +137,7 @@ function AppShell() {
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
       </main>
 
-      <BottomNavigation tab={tab} onTab={openTab} onNewTransaction={openNewTransaction} />
+      <BottomNavigation tab={tab === "debts" ? "home" : tab} onTab={openTab} onNewTransaction={openNewTransaction} />
 
       {/* overlays */}
       {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}

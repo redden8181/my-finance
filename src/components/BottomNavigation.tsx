@@ -1,12 +1,12 @@
 import {
-  ChartNoAxesColumn, House, Plus, Settings, Wallet,
+  CalendarDays, ChartNoAxesColumn, House, Plus, Settings,
 } from "lucide-react";
 
-export type WalletTab = "home" | "debts" | "analytics" | "settings";
+export type WalletTab = "home" | "plans" | "debts" | "analytics" | "settings";
 
 const tabs = [
   { id: "home", label: "Главная", Icon: House },
-  { id: "debts", label: "Долги", Icon: Wallet },
+  { id: "plans", label: "Планы", Icon: CalendarDays },
   { id: "analytics", label: "Аналитика", Icon: ChartNoAxesColumn },
   { id: "settings", label: "Настройки", Icon: Settings },
 ] as const;

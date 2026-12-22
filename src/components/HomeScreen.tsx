@@ -207,7 +207,7 @@ export function HomeScreen({
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-semibold text-muted">Долги</span>
             {debtTone === "neutral" ? (
-              <span className="mt-0.5 block font-display text-[21px] font-bold">Нет долгов</span>
+              <span className="mt-0.5 block text-[13px] font-medium text-muted">Нет долгов</span>
             ) : (
               <span className={`mt-1 grid gap-x-3 gap-y-1.5 ${debtTone === "mixed" ? "grid-cols-2" : "grid-cols-1"}`}>
                 {hasIncoming && <span className="min-w-0">

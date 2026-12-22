@@ -2,7 +2,7 @@ import { loanDate, nextLoanInstallment, recordLoanPayment } from "./loans.ts";
 import type { Loan, PlannedExpense, StoredData, Transaction } from "../types";
 import { daysInMonth, toISODate } from "../utils/format.ts";
 
-const NOTICE_DAYS = 10;
+export const NOTICE_DAYS = 10;
 const MS_PER_DAY = 86_400_000;
 type Source = "plan" | "transaction" | "loan";
 
@@ -37,9 +37,10 @@ function visible(
   item: Pick<FutureExpense, "source" | "id" | "title" | "amount" | "categoryId" | "monthly" | "loanId">,
   dueDate: Date,
   today: Date,
+  includeLater = false,
 ): FutureExpense | null {
   const daysUntil = (calendarStamp(dueDate) - calendarStamp(today)) / MS_PER_DAY;
-  if (!Number.isFinite(daysUntil) || (item.monthly && daysUntil > NOTICE_DAYS)) return null;
+  if (!Number.isFinite(daysUntil) || (!includeLater && item.monthly && daysUntil > NOTICE_DAYS)) return null;
   return {
     ...item, dueDate, daysUntil, cycle: toISODate(dueDate),
     level: daysUntil < 0 ? "red" : daysUntil <= 2 ? "orange" : daysUntil <= 5 ? "yellow" : daysUntil <= NOTICE_DAYS ? "green" : "none",
@@ -47,16 +48,18 @@ function visible(
   };
 }
 
-function fromPlan(plan: PlannedExpense, today: Date): FutureExpense | null {
+function fromPlan(plan: PlannedExpense, today: Date, includeLater = false): FutureExpense | null {
   const first = new Date(plan.dueDate);
   const monthly = plan.repeat === "monthly";
-  const due = monthly && plan.lastPaidDueDate
-    ? monthlyDate(nextMonth(new Date(plan.lastPaidDueDate)), plan.dueDay ?? first.getDate())
+  const paid = monthly && plan.lastPaidDueDate ? new Date(plan.lastPaidDueDate) : null;
+  // A rescheduled next payment can be later than the last paid occurrence.
+  const due = paid && calendarStamp(first) <= calendarStamp(paid)
+    ? monthlyDate(nextMonth(paid), plan.dueDay ?? first.getDate())
     : first;
-  return visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly }, due, today);
+  return visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly }, due, today, includeLater);
 }
 
-function fromTransaction(tx: Transaction, today: Date): FutureExpense | null {
+function fromTransaction(tx: Transaction, today: Date, includeLater = false): FutureExpense | null {
   const day = tx.dueDay;
   if (tx.reminderDisabled || tx.type !== "expense" || tx.flag !== "regular" || tx.recurrencePeriod !== "monthly"
     || day === undefined || !Number.isInteger(day) || day < 1 || day > 31) return null;
@@ -66,27 +69,27 @@ function fromTransaction(tx: Transaction, today: Date): FutureExpense | null {
   const firstUnpaidMonth = nextMonth(paid);
   const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1, 12);
   const due = monthlyDate(firstUnpaidMonth > currentMonth ? firstUnpaidMonth : currentMonth, day);
-  return visible({ source: "transaction", id: tx.id, title: tx.comment, amount: tx.amount, categoryId: tx.categoryId, monthly: true }, due, today);
+  return visible({ source: "transaction", id: tx.id, title: tx.comment, amount: tx.amount, categoryId: tx.categoryId, monthly: true }, due, today, includeLater);
 }
 
 type ExpenseData = Pick<StoredData, "transactions" | "plannedExpenses"> & { loans?: Loan[] };
 
-function fromLoan(loan: Loan, today: Date): FutureExpense | null {
+function fromLoan(loan: Loan, today: Date, includeLater = false): FutureExpense | null {
   const row = nextLoanInstallment(loan);
   const due = row && loanDate(row.dueDate);
   if (!row || !due) return null;
-  return visible({ source: "loan", loanId: loan.id, id: row.id, title: loan.title, amount: row.amount, categoryId: loan.categoryId, monthly: true }, due, today);
+  return visible({ source: "loan", loanId: loan.id, id: row.id, title: loan.title, amount: row.amount, categoryId: loan.categoryId, monthly: true }, due, today, includeLater);
 }
 
 function isLinked(data: ExpenseData, source: "plan" | "transaction", id: string): boolean {
   return data.loans?.some((loan) => loan.linkedSource?.source === source && loan.linkedSource.id === id) ?? false;
 }
 
-export function getFutureExpenses(data: ExpenseData, today: Date): FutureExpense[] {
+export function getFutureExpenses(data: ExpenseData, today: Date, includeLater = false): FutureExpense[] {
   return [
-    ...data.plannedExpenses.filter((p) => !isLinked(data, "plan", p.id)).map((p) => fromPlan(p, today)),
-    ...data.transactions.filter((tx) => !isLinked(data, "transaction", tx.id)).map((tx) => fromTransaction(tx, today)),
-    ...(data.loans ?? []).map((loan) => fromLoan(loan, today)),
+    ...data.plannedExpenses.filter((p) => !isLinked(data, "plan", p.id)).map((p) => fromPlan(p, today, includeLater)),
+    ...data.transactions.filter((tx) => !isLinked(data, "transaction", tx.id)).map((tx) => fromTransaction(tx, today, includeLater)),
+    ...(data.loans ?? []).map((loan) => fromLoan(loan, today, includeLater)),
   ].filter((item): item is FutureExpense => item !== null)
     .sort((a, b) => a.cycle.localeCompare(b.cycle));
 }

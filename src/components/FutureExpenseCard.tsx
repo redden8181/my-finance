@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, Landmark, Repeat, Trash2 } from "lucide-react";
+import { Check, Landmark, Pencil, Repeat, Trash2 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
-import type { FutureExpense } from "../store/futureExpenses";
+import { NOTICE_DAYS, type FutureExpense } from "../store/futureExpenses";
 import { formatDateFull, formatDateShort, formatMoney, pluralize } from "../utils/format";
 import { parseLoanAmount } from "../store/loans";
 import { Sheet } from "./Sheet";
@@ -23,12 +23,15 @@ function dueLabel(daysUntil: number): string {
   return `Через ${duration}`;
 }
 
-export function FutureExpenseCard({ item, index }: { item: FutureExpense; index: number }) {
+export function FutureExpenseCard({ item, index, onEditPlanned }: {
+  item: FutureExpense; index: number; onEditPlanned: (id: string, cycle: string) => void;
+}) {
   const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder } = useAppStore();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actualText, setActualText] = useState(String(item.amount).replace(".", ","));
   const loan = item.source === "loan";
+  const canPay = !item.monthly || item.daysUntil <= NOTICE_DAYS;
   const actual = loan ? parseLoanAmount(actualText) : item.amount;
   const cat = getCategoryById(item.categoryId);
   const title = item.title || cat?.name || "Платёж";
@@ -48,7 +51,7 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{title}</span>
             <span className="mt-0.5 block text-xs font-medium text-muted">
-              {formatDateShort(due)} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
+              {item.daysUntil > NOTICE_DAYS ? formatDateFull(due) : formatDateShort(due)} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
             </span>
             {item.monthly && (
               <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
@@ -69,15 +72,16 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
         <div className="animate-pop text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] border border-line bg-surface2 text-3xl">{icon}</span>
           <h3 className="mt-4 font-display text-[17px] font-semibold">
-            {item.monthly ? `Отметить платёж за ${formatDateShort(due)}?` : "Уже потратили?"}
+            {!canPay ? "Будущий платёж" : item.monthly ? `Отметить платёж за ${formatDateShort(due)}?` : "Уже потратили?"}
           </h3>
           <p className="mt-2 text-sm font-medium text-muted">
             {title} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
           </p>
           <p className="mt-1 text-xs font-medium text-muted">
-            Срок: {formatDateFull(due)} · расход запишется в историю
+            Срок: {formatDateFull(due)}
+            {canPay ? " · расход запишется в историю" : " · станет доступен к оплате за 10 дней"}
           </p>
-          {loan && (
+          {loan && canPay && (
             <label className="mt-4 block text-left text-xs font-semibold text-muted">
               Фактически внесено, ₽
               <input inputMode="decimal" value={actualText} onChange={(e) => setActualText(e.target.value)}
@@ -86,6 +90,7 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
             </label>
           )}
           <div className="mt-5 grid gap-2">
+            {canPay && (
             <button
               onClick={() => {
                 if (actual === null) return;
@@ -97,6 +102,15 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
             >
               <Check size={18} strokeWidth={3} /> {item.monthly ? "Да, оплатил" : "Да, потратил"}
             </button>
+            )}
+            {item.source === "plan" && (
+              <button type="button" onClick={() => {
+                setOpen(false);
+                onEditPlanned(item.id, item.cycle);
+              }} className="press flex h-13 items-center justify-center gap-2 rounded-2xl border border-line bg-surface2 text-[15px] font-bold text-ink">
+                <Pencil size={16} /> Изменить план
+              </button>
+            )}
             {!loan && (
               <button
                 onClick={() => {
@@ -114,7 +128,7 @@ export function FutureExpenseCard({ item, index }: { item: FutureExpense; index:
               </button>
             )}
             <button onClick={() => setOpen(false)} className="press h-12 rounded-2xl text-[15px] font-bold text-muted">
-              Ещё нет
+              {canPay ? "Ещё нет" : "Закрыть"}
             </button>
           </div>
         </div>

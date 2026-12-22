@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
-import type { Transaction } from "./types";
+import type { Transaction, PlannedExpense } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
 import { AddTransactionScreen } from "./components/AddTransactionScreen";
 import { AnalyticsScreen } from "./components/AnalyticsScreen";
@@ -13,11 +13,12 @@ import { SettingsScreen } from "./components/SettingsScreen";
 type Overlay = null | "add" | "edit" | "planned";
 
 function AppShell() {
-  const { settings } = useAppStore();
+  const { settings, plannedExpenses } = useAppStore();
   const [tab, setTab] = useState<WalletTab>("home");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editingPlan, setEditingPlan] = useState<{ plan: PlannedExpense; cycle: string } | null>(null);
   const [online, setOnline] = useState<boolean>(navigator.onLine);
 
   // тема: классы .dark/.light, цвет статус-бара и фон за safe-area
@@ -109,7 +110,11 @@ function AppShell() {
             onEdit={openEdit}
             onOpenDebts={() => openTab("debts")}
             onOpenHistory={() => openTab("analytics", true)}
-            onAddPlanned={() => setOverlay("planned")}
+            onAddPlanned={() => { setEditingPlan(null); setOverlay("planned"); }}
+            onEditPlanned={(id, cycle) => {
+              const plan = plannedExpenses.find((item) => item.id === id);
+              if (plan) { setEditingPlan({ plan, cycle }); setOverlay("planned"); }
+            }}
           />
         )}
         {tab === "analytics" && (
@@ -132,7 +137,12 @@ function AppShell() {
           }}
         />
       )}
-      {overlay === "planned" && <AddPlannedScreen onClose={() => setOverlay(null)} />}
+      {overlay === "planned" && (
+        <AddPlannedScreen initial={editingPlan ?? undefined} onClose={() => {
+          setOverlay(null);
+          setEditingPlan(null);
+        }} />
+      )}
     </div>
   );
 }

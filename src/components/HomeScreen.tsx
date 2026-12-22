@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
+  ChevronDown,
   Coins,
   HandCoins,
   History,
@@ -22,6 +23,7 @@ import {
 import type { Transaction } from "../types";
 import { formatMoney, toISODate } from "../utils/format";
 import { currentWeekTransactions, groupTransactionsByDate } from "../store/transactionHistory";
+import { NOTICE_DAYS } from "../store/futureExpenses";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { Sparkline } from "./Sparkline";
 import { TransactionDayGroups } from "./TransactionDayGroups";
@@ -31,14 +33,26 @@ export function HomeScreen({
   onOpenDebts,
   onOpenHistory,
   onAddPlanned,
+  onEditPlanned,
 }: {
   onEdit: (tx: Transaction) => void;
   onOpenDebts: () => void;
   onOpenHistory: () => void;
   onAddPlanned: () => void;
+  onEditPlanned: (id: string, cycle: string) => void;
 }) {
   const { transactions, balance, futureExpenses, debts, plannedTotal } = useAppStore();
 
+  const [laterExpanded, setLaterExpanded] = useState(true);
+  const futureSection = useRef<HTMLElement>(null);
+  const upcoming = futureExpenses.filter(item => item.daysUntil <= NOTICE_DAYS);
+  const later = futureExpenses.filter(item => item.daysUntil > NOTICE_DAYS);
+  const upcomingTotal = upcoming.reduce((sum, item) => sum + item.amount, 0);
+  const laterTotal = later.reduce((sum, item) => sum + item.amount, 0);
+  const showBreakdown = () => {
+    setLaterExpanded(true);
+    futureSection.current?.scrollIntoView?.({ block: "start" });
+  };
   const now = new Date();
   const monthStats = useMemo(
     () => getMonthStats(transactions, now.getFullYear(), now.getMonth()),
@@ -167,20 +181,24 @@ export function HomeScreen({
             <span className="font-bold tabular-nums">{formatMoney(carryover)}</span>
           </div>
           {plannedTotal > 0 && (
-            <div className="flex items-center justify-between">
+            <button type="button" onClick={showBreakdown} aria-label="Расшифровка будущих трат"
+              aria-controls="future-expenses-list"
+              className="press flex min-h-11 w-full items-center justify-between gap-2 text-left">
               <span className="flex items-center gap-1.5 font-medium text-muted">
                 <Target size={14} />
                 Будущие траты
               </span>
-              <span className="font-bold text-accent-ink tabular-nums">
+              <span className="flex items-center gap-1 font-bold text-accent-ink tabular-nums">
                 {formatMoney(plannedTotal)}
+                <ChevronRight size={16} aria-hidden="true" />
               </span>
-            </div>
+            </button>
           )}
         </div>
       </section>
 
-      <section aria-labelledby="future-expenses" className="animate-rise" style={{ animationDelay: delay() }}>
+      <section ref={futureSection} id="future-expenses-list" aria-labelledby="future-expenses"
+        className="animate-rise scroll-mt-24" style={{ animationDelay: delay() }}>
         <div className="mb-2.5 flex items-center justify-between px-1">
           <h2 id="future-expenses" className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
             <Target size={13} />
@@ -198,13 +216,48 @@ export function HomeScreen({
 
         {futureExpenses.length === 0 ? (
           <p className="rounded-[22px] border border-dashed border-line bg-surface/40 p-4 text-sm font-medium text-muted">
-            Пока нет трат к оплате. Ежемесячные платежи появятся за 10 дней до срока.
+            Пока нет будущих трат. Добавь план на любую дату.
           </p>
         ) : (
-          <div className="space-y-2.5">
-            {futureExpenses.map((item, index) => (
-              <FutureExpenseCard key={`${item.source}:${item.id}:${item.cycle}`} item={item} index={index} />
-            ))}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 px-1 text-xs font-semibold text-muted">
+              <span>Ближайшие · {upcoming.length}</span>
+              <span className="font-bold tabular-nums text-ink">{formatMoney(upcomingTotal)}</span>
+            </div>
+            {upcoming.length === 0 ? (
+              <p className="rounded-[22px] border border-dashed border-line bg-surface/40 p-4 text-xs font-medium text-muted">
+                В ближайшие 10 дней нет платежей.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {upcoming.map((item, index) => (
+                  <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
+                ))}
+              </div>
+            )}
+            {later.length > 0 && (
+              <div className="space-y-2.5">
+                <button type="button" aria-expanded={laterExpanded} aria-controls="later-expenses"
+                  onClick={() => setLaterExpanded(value => !value)}
+                  className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3 text-xs font-semibold text-muted">
+                  <span>Позже · {later.length}</span>
+                  <span className="flex items-center gap-1 font-bold tabular-nums text-ink">
+                    {formatMoney(laterTotal)}
+                    <ChevronDown size={16} aria-hidden="true" className={laterExpanded ? "rotate-180 text-muted" : "text-muted"} />
+                  </span>
+                </button>
+                {laterExpanded && (
+                  <div id="later-expenses" className="space-y-2.5">
+                    {later.map((item, index) => (
+                      <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="px-1 text-[11px] leading-relaxed text-muted">
+              В сумме все планы и ближайший неоплаченный платёж каждой регулярной траты или кредита. Баланс изменится только после оплаты.
+            </p>
           </div>
         )}
       </section>

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Plus, X } from "lucide-react";
+import type { PlannedExpense } from "../types";
 import { useAppStore } from "../store/StoreContext";
 import {
   evaluateExpression,
@@ -25,15 +26,17 @@ function isoFromDays(days: number): string {
   return toISODate(d);
 }
 
-export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
-  const { addPlannedExpense, addCategory, getCategoriesByType } = useAppStore();
+export function AddPlannedScreen({ onClose, initial }: {
+  onClose: () => void; initial?: { plan: PlannedExpense; cycle: string };
+}) {
+  const { addPlannedExpense, updatePlannedExpense, addCategory, getCategoriesByType } = useAppStore();
 
-  const [expr, setExpr] = useState("");
-  const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [monthly, setMonthly] = useState(false);
-  const [dateVal, setDateVal] = useState(isoFromDays(7));
-  const [padVisible, setPadVisible] = useState(true);
+  const [expr, setExpr] = useState(initial ? String(initial.plan.amount).replace(".", ",") : "");
+  const [title, setTitle] = useState(initial?.plan.title ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.plan.categoryId ?? "");
+  const [monthly, setMonthly] = useState(initial?.plan.repeat === "monthly");
+  const [dateVal, setDateVal] = useState(initial?.cycle ?? isoFromDays(7));
+  const [padVisible, setPadVisible] = useState(!initial);
   const [creatingCat, setCreatingCat] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("");
@@ -41,7 +44,10 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
 
   const categories = getCategoriesByType("expense");
   const result = useMemo(() => evaluateExpression(expr), [expr]);
-  const valid = result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId) && dateVal >= toISODate(new Date());
+  const today = toISODate(new Date());
+  const minDate = initial && initial.cycle < today ? initial.cycle : today;
+  const lastPaidCycle = initial?.plan.lastPaidDueDate ? toISODate(new Date(initial.plan.lastPaidDueDate)) : null;
+  const valid = result !== null && result > 0 && Boolean(title.trim()) && Boolean(categoryId) && dateVal >= minDate && (!monthly || !lastPaidCycle || dateVal > lastPaidCycle);
 
   const handleKey = (key: string) => {
     setExpr((prev) => {
@@ -87,13 +93,16 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (!valid || result === null) return;
     const [y, m, d] = dateVal.split("-").map(Number);
-    addPlannedExpense({
+    const fields = {
       title: title.trim(),
       amount: result,
       categoryId,
       dueDate: new Date(y, m - 1, d, 12, 0, 0).toISOString(),
-      ...(monthly ? { repeat: "monthly", dueDay: d } : {}),
-    });
+      ...(monthly ? { repeat: "monthly" as const, dueDay: initial?.plan.repeat === "monthly" && initial.cycle === dateVal
+        ? initial.plan.dueDay ?? d : d } : {}),
+    };
+    if (initial) updatePlannedExpense(initial.plan.id, fields);
+    else addPlannedExpense(fields);
     onClose();
   };
 
@@ -108,7 +117,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           <X size={19} />
         </button>
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
-          Будущая трата
+          {initial ? "Изменить трату" : "Будущая трата"}
         </h1>
         <span className="w-10" />
       </header>
@@ -162,7 +171,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           {/* срок */}
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-              {monthly ? "Дата первого платежа" : "Когда планируете"}
+              {monthly ? initial ? "Дата следующего платежа" : "Дата первого платежа" : "Когда планируете"}
             </p>
             <div className="flex items-center gap-2">
               {QUICK_DAYS.map((q) => {
@@ -194,7 +203,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
                   type="date"
                   aria-label={monthly ? "Дата первого платежа" : "Дата траты"}
                   value={dateVal}
-                  min={toISODate(new Date())}
+                  min={minDate}
                   onFocus={() => setPadVisible(false)}
                   onChange={(e) => e.target.value && setDateVal(e.target.value)}
                   className="absolute inset-0 h-full w-full min-w-0 max-w-full cursor-pointer appearance-none opacity-0"
@@ -288,7 +297,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
           </div>
 
           <p className="rounded-xl bg-surface2/60 px-3 py-2.5 text-[11px] leading-relaxed font-medium text-muted">
-            {monthly ? "Платёж появится за 10 дней до срока. " : ""}
+            {monthly ? "Платёж будет в разделе «Позже», а за 10 дней появится в ближайших. " : ""}
             Баланс изменится только после подтверждения расхода.
           </p>
         </div>
@@ -340,7 +349,7 @@ export function AddPlannedScreen({ onClose }: { onClose: () => void }) {
             }`}
           >
             <Check size={18} strokeWidth={3.2} />
-            Запланировать
+            {initial ? "Сохранить" : "Запланировать"}
           </button>
         )}
       </div>

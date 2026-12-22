@@ -62,3 +62,19 @@ test("invalid dates, duplicate dates and malformed amounts are rejected", () => 
   assert.equal(parseLoanAmount("-50"), null);
   assert.equal(parseLoanAmount("1,234"), null);
 });
+
+test("all plans include only the next unpaid loan row and omit linked or closed sources", () => {
+  const now = at("2026-11-01");
+  const old = { id: "legacy", date: at("2026-10-10").toISOString(), type: "expense", amount: 15000,
+    categoryId: "home", comment: "Автокредит", flag: "regular", recurrencePeriod: "monthly", dueDay: 10 };
+  const migrated = { ...loan, linkedSource: { source: "transaction", id: old.id } };
+  const linked = { ...data, loans: [migrated], transactions: [old] };
+  const cards = getFutureExpenses(linked, now, true);
+  assert.deepEqual(cards.map(x => x.id), ["dec"]);
+  assert.equal(recordFutureExpense(linked, cards[0], now, "early-payment"), linked);
+  const paid = recordFutureExpense(linked, cards[0], at("2026-12-01"), "paid");
+  assert.equal(getFutureExpenses(paid, at("2026-12-01"), true)[0].id, "jan");
+  assert.equal(recordFutureExpense(paid, cards[0], at("2026-12-01"), "duplicate"), paid);
+  const closed = { ...paid, loans: [{ ...paid.loans[0], closedAt: now.toISOString() }] };
+  assert.deepEqual(getFutureExpenses(closed, now, true), []);
+});

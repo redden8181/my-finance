@@ -62,3 +62,45 @@ test("a one-off is removed from plans and recorded once", () => {
   assert.equal(paid.transactions[0].flag, "planned");
   assert.equal(recordFutureExpense(paid, item, now, "duplicate"), paid);
 });
+
+test("all plans stay visible and monthly future payments cannot be paid before the notice window", () => {
+  const now = day(12, 22);
+  const data = {
+    transactions: [legacy],
+    plannedExpenses: [
+      plan("Интернет", day(1, 15, 2027)),
+      basePlan("Поездка", day(6, 15, 2027)),
+      basePlan("Стрижка", day(12, 24)),
+    ],
+  };
+  const all = getFutureExpenses(data, now, true);
+  assert.deepEqual(all.map(x => x.title), ["Кредит", "Стрижка", "Интернет", "Поездка"]);
+  assert.equal(all.reduce((sum, item) => sum + item.amount, 0), 13500);
+  assert.equal(all.filter(item => item.daysUntil <= 10).reduce((sum, item) => sum + item.amount, 0), 10500);
+  const internet = all.find(x => x.title === "Интернет");
+  assert.equal(internet.level, "none");
+  assert.equal(recordFutureExpense(data, internet, now, "premature"), data);
+  const paid = recordFutureExpense(data, internet, day(1, 5, 2027), "paid");
+  assert.equal(paid.transactions.length, 2);
+  assert.equal(recordFutureExpense(paid, internet, day(1, 5, 2027), "duplicate"), paid);
+  const next = getFutureExpenses(JSON.parse(JSON.stringify(paid)), day(1, 5, 2027), true).find(x => x.title === "Интернет");
+  assert.equal(next.cycle, "2027-02-15");
+  assert.equal(next.level, "none");
+  assert.equal(recordFutureExpense(paid, next, day(1, 5, 2027), "premature-next"), paid);
+});
+
+test("rescheduling the next cycle keeps earlier payments and original day through short months", () => {
+  const original = plan("Аренда", day(1,31,2027));
+  const data = { transactions: [], plannedExpenses: [original] };
+  const [jan] = getFutureExpenses(data, day(1,25,2027), true);
+  const paid = recordFutureExpense(data, jan, day(1,25,2027), "paid-jan");
+  const rescheduled = { ...paid, plannedExpenses: [
+    { ...paid.plannedExpenses[0], dueDate: day(2,28,2027).toISOString(), amount: 2000 },
+  ] };
+  const [feb] = getFutureExpenses(rescheduled, day(1,25,2027), true);
+  assert.equal(feb.cycle, "2027-02-28");
+  assert.equal(feb.amount, 2000);
+  assert.equal(rescheduled.transactions[0].amount, 1500);
+  const febPaid = recordFutureExpense(rescheduled, feb, day(2,23,2027), "paid-feb");
+  assert.equal(getFutureExpenses(febPaid, day(2,23,2027), true)[0].cycle, "2027-03-31");
+});

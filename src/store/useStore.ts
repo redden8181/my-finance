@@ -416,6 +416,18 @@ export function useStore() {
     []
   );
 
+  const updatePlannedExpense = useCallback(
+    (id: string, planned: Omit<PlannedExpense, "id" | "createdAt" | "lastPaidDueDate">) => {
+      setData((prev) => ({
+        ...prev,
+        plannedExpenses: prev.plannedExpenses.map((p) => p.id === id
+          ? { ...p, ...planned, repeat: planned.repeat, dueDay: planned.dueDay }
+          : p),
+      }));
+    },
+    []
+  );
+
   const deletePlannedExpense = useCallback((id: string) => {
     setData((prev) => ({
       ...prev,
@@ -670,7 +682,7 @@ export function useStore() {
 
   const futureExpenses = useMemo(() => {
     const [year, month, day] = today.split("-").map(Number);
-    return getFutureExpenses(data, new Date(year, month - 1, day, 12));
+    return getFutureExpenses(data, new Date(year, month - 1, day, 12), true);
   }, [data, today]);
   const balance = useMemo(() => getBalance(data.transactions), [data.transactions]);
   const plannedTotal = futureExpenses.reduce((sum, item) => sum + item.amount, 0);
@@ -693,6 +705,7 @@ export function useStore() {
     balance,
     plannedTotal,
     addPlannedExpense,
+    updatePlannedExpense,
     confirmFutureExpense,
     deletePlannedExpense,
     addTransaction,

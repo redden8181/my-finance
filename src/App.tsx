@@ -122,7 +122,7 @@ function AppShell() {
 
       <main
         id="wallet-content"
-        className={`relative z-10 flex-1 pt-2 pb-[calc(6rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
+        className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
         {tab === "home" && (
           <HomeScreen
@@ -146,10 +146,11 @@ function AppShell() {
       {!overlay && <button type="button" onClick={tab === "home" ? openNewTransaction : () => openTab("home")}
         aria-label={tab === "home" ? "Добавить операцию" : "Назад на главную"}
         aria-haspopup={tab === "home" ? "dialog" : undefined}
-        className="press glow-accent fixed z-40 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-accent text-on-accent ring-[3px] ring-surface shadow-lg focus-visible:outline-2 focus-visible:outline-accent"
+        className="press fixed z-40 flex h-[58px] w-[58px] items-center justify-center rounded-full border border-line/80 bg-surface/75 text-accent-ink backdrop-blur-xl backdrop-saturate-150 focus-visible:outline-2 focus-visible:outline-accent"
         style={{
-          right: "max(calc(env(safe-area-inset-right) + 1.25rem), calc((100vw - 430px) / 2 + 1.25rem))",
-          bottom: "calc(env(safe-area-inset-bottom) + 1.25rem)",
+          right: "calc(max(0px, (100vw - 430px) / 2) + max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem)))",
+          bottom: "max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem))",
+          boxShadow: "0 8px 26px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.35)",
         }}>
         {tab === "home" ? <Plus size={29} strokeWidth={2.8} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
       </button>}

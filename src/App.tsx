@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { WifiOff } from "lucide-react";
+import { ChevronLeft, WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
 import type { Transaction, PlannedExpense } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
@@ -7,6 +7,7 @@ import { AddTransactionScreen } from "./components/AddTransactionScreen";
 import { AnalyticsScreen } from "./components/AnalyticsScreen";
 import { BottomNavigation, type WalletTab } from "./components/BottomNavigation";
 import { DebtsScreen } from "./components/DebtsScreen";
+import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 
@@ -15,6 +16,7 @@ type Overlay = null | "add" | "edit" | "planned";
 function AppShell() {
   const { settings, plannedExpenses } = useAppStore();
   const [tab, setTab] = useState<WalletTab>("home");
+  const [plansView, setPlansView] = useState<"month" | "all" | null>(null);
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -44,10 +46,18 @@ function AppShell() {
   }, []);
 
   const openTab = (next: WalletTab, showHistory = false) => {
-    if (next === tab) return;
+    if (next === tab && !plansView) return;
+    setPlansView(null);
     setOpenAnalyticsHistory(showHistory);
     setTab(next);
     window.scrollTo(0, 0);
+  };
+
+  const openPlans = (view: "month" | "all") => { setPlansView(view); window.scrollTo(0, 0); };
+  const openNewPlan = () => { setEditingPlan(null); setOverlay("planned"); };
+  const openEditPlan = (id: string, cycle: string) => {
+    const plan = plannedExpenses.find(item => item.id === id);
+    if (plan) { setEditingPlan({ plan, cycle }); setOverlay("planned"); }
   };
 
   const openNewTransaction = () => setOverlay("add");
@@ -80,7 +90,11 @@ function AppShell() {
       {/* header */}
       <header className="sticky top-0 z-30 bg-bg/75 pt-safe backdrop-blur-xl">
         <div className="flex items-center justify-between px-5 pb-2.5">
-          <div className="flex items-center gap-2.5">
+          {plansView ? (
+            <button type="button" aria-label="Назад на главную" onClick={() => openTab("home")} className="press flex min-h-10 items-center gap-1.5 text-sm font-bold text-accent-ink">
+              <ChevronLeft size={21} /> Главная
+            </button>
+          ) : <div className="flex items-center gap-2.5">
             <span className="glow-accent flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-on-accent">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
@@ -91,7 +105,7 @@ function AppShell() {
             <p className="font-display text-[13px] font-semibold tracking-[0.28em] uppercase">
               Кошелёк
             </p>
-          </div>
+          </div>}
           {!online && (
             <span className="animate-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-ink">
               <WifiOff size={12} />
@@ -105,18 +119,16 @@ function AppShell() {
         id="wallet-content"
         className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
-        {tab === "home" && (
+        {tab === "home" && !plansView && (
           <HomeScreen
             onEdit={openEdit}
-            onOpenDebts={() => openTab("debts")}
+            onOpenPlans={openPlans}
             onOpenHistory={() => openTab("analytics", true)}
-            onAddPlanned={() => { setEditingPlan(null); setOverlay("planned"); }}
-            onEditPlanned={(id, cycle) => {
-              const plan = plannedExpenses.find((item) => item.id === id);
-              if (plan) { setEditingPlan({ plan, cycle }); setOverlay("planned"); }
-            }}
+            onAddPlanned={openNewPlan}
+            onEditPlanned={openEditPlan}
           />
         )}
+        {tab === "home" && plansView && <PlansScreen initialView={plansView} onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
         {tab === "analytics" && (
           <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} />
         )}

@@ -179,9 +179,9 @@ export function HomeScreen({
         </div>
       </section>
 
-      <section className="animate-rise"  style={{ animationDelay: delay() }}>
+      <section className="animate-rise flex w-full items-center gap-1 rounded-[26px] border border-line bg-surface px-4 py-3" style={{ animationDelay: delay() }}>
         <button type="button" onClick={() => onOpenPlans("month")} aria-label="Планы на месяц"
-          className="press flex w-full items-center gap-3 rounded-[26px] border border-line bg-surface p-4 text-left">
+          className="press flex min-h-12 min-w-0 flex-1 items-center gap-2.5 text-left">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft">
             <Target size={21} className="text-accent-ink" />
           </span>
@@ -189,10 +189,9 @@ export function HomeScreen({
             <span className="block text-[13px] font-semibold text-muted">Планы на месяц</span>
             <span className="mt-0.5 block font-display text-[21px] font-bold tabular-nums [overflow-wrap:anywhere]">{formatMoney(monthPlannedTotal)}</span>
           </span>
-          <ChevronRight size={18} className="shrink-0 text-muted" />
         </button>
         <button type="button" onClick={() => onOpenPlans("all")} aria-label="Все планы"
-          className="press mx-auto flex min-h-11 w-full items-center justify-center gap-1 px-2 text-[13px] font-semibold text-muted hover:text-accent-ink">
+          className="press flex min-h-11 shrink-0 items-center justify-end gap-0.5 py-1 pl-1 text-[12px] font-semibold text-accent-ink">
           Все планы
           <ChevronRight size={14} aria-hidden="true" />
         </button>

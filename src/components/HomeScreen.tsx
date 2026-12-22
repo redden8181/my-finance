@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import {
-  getBalanceSeries,
   getCarryover,
   getMonthStats,
 } from "../store/useStore";
@@ -22,7 +21,6 @@ import { formatMoney, toISODate } from "../utils/format";
 import { currentWeekTransactions, groupTransactionsByDate } from "../store/transactionHistory";
 import { NOTICE_DAYS, totalFutureExpenses } from "../store/futureExpenses";
 import { FutureExpenseCard } from "./FutureExpenseCard";
-import { Sparkline } from "./Sparkline";
 import { TransactionDayGroups } from "./TransactionDayGroups";
 
 export function HomeScreen({
@@ -53,7 +51,6 @@ export function HomeScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions]
   );
-  const series = useMemo(() => getBalanceSeries(transactions, 30), [transactions]);
 
   const today = toISODate(now);
   const grouped = useMemo(() => {
@@ -123,12 +120,6 @@ export function HomeScreen({
           </div>
         </div>
 
-        {!isEmpty && (
-          <div className="relative mt-4 h-16 px-2 opacity-90">
-            <Sparkline data={series} />
-          </div>
-        )}
-
         <div className="relative mt-4 space-y-2.5 border-t border-line px-5 py-4 text-sm">
           <div className="flex items-center justify-between">
             <span className="font-medium text-muted">Итого за месяц</span>
@@ -160,7 +151,7 @@ export function HomeScreen({
         </div>
       </section>
 
-      <section className="animate-rise" style={{ animationDelay: delay() }}>
+      <section className="animate-rise space-y-2"  style={{ animationDelay: delay() }}>
         <button type="button" onClick={() => onOpenPlans("month")} aria-label="Планы на месяц"
           className="press flex w-full items-center gap-3 rounded-[26px] border border-line bg-surface p-4 text-left">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft">
@@ -171,6 +162,11 @@ export function HomeScreen({
             <span className="mt-0.5 block font-display text-[21px] font-bold tabular-nums [overflow-wrap:anywhere]">{formatMoney(monthPlannedTotal)}</span>
           </span>
           <ChevronRight size={18} className="shrink-0 text-muted" />
+        </button>
+        <button type="button" onClick={() => onOpenPlans("all")} aria-label="Все планы"
+          className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">
+          Все планы
+          <ChevronRight size={17} aria-hidden="true" />
         </button>
       </section>
 
@@ -190,10 +186,6 @@ export function HomeScreen({
           ) : preview.map((item, index) => (
             <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
           ))}
-          <button type="button" onClick={() => onOpenPlans("all")} className="press flex min-h-11 w-full items-center justify-between gap-2 px-2 text-sm font-bold text-accent-ink">
-            <span>Все планы{upcoming.length > preview.length ? ` · ещё ${upcoming.length - preview.length} ближайших` : ""}</span>
-            <ChevronRight size={17} aria-hidden="true" />
-          </button>
         </div>
       </section>
 

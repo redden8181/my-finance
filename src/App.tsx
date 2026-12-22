@@ -69,27 +69,27 @@ function AppShell() {
 
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-bg">
-      {/* ambient glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden>
-        <div
-          className="animate-orbit absolute -top-40 -left-32 h-96 w-96"
-          style={{
-            background:
-              "radial-gradient(circle at center, var(--orb-1) 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute top-1/3 -right-40 h-96 w-96"
-          style={{
-            background:
-              "radial-gradient(circle at center, var(--orb-2) 0%, transparent 70%)",
-          }}
-        />
-      </div>
+      {/* Одна подложка на весь экран: свечение начинается у верхнего края. */}
+      <div
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        data-wallet-ambient
+        aria-hidden
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 290px 330px at 12% 0%, var(--orb-1) 0%, transparent 100%), radial-gradient(ellipse 270px 300px at 100% 42%, var(--orb-2) 0%, transparent 100%)",
+        }}
+      />
 
-      {/* header */}
-      <header className="sticky top-0 z-30 bg-bg/75 pt-safe backdrop-blur-xl">
-        <div className="flex items-center justify-between px-5 pb-2.5">
+      {/* У верхней панели плавный нижний край, фон не обрывается полосой. */}
+      <header className="sticky top-0 z-30 pt-safe">
+        <div aria-hidden data-wallet-header-scrim
+          className="pointer-events-none absolute inset-0 bg-bg/35 backdrop-blur-xl"
+          style={{
+            maskImage: "linear-gradient(to bottom, black 0%, black 45%, transparent 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 45%, transparent 100%)",
+          }}
+        />
+        <div className="relative flex items-center justify-between px-5 pb-2.5">
           {plansView ? (
             <button type="button" aria-label="Назад на главную" onClick={() => openTab("home")} className="press flex min-h-10 items-center gap-1.5 text-sm font-bold text-accent-ink">
               <ChevronLeft size={21} /> Главная

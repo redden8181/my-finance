@@ -247,16 +247,16 @@ export function HomeScreen({
       </section>
 
       {/* ---- История ---- */}
-      <section className="animate-rise" style={{ animationDelay: delay() }}>
-        <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
+      <section aria-label="История на главной" className="animate-rise [&>div>div>div.bg-surface]:border-line/60 [&>div>div>div.bg-surface]:bg-surface/45 [&>div>div>div.bg-surface]:divide-line/65 [&>div>div>div.bg-surface>button>span:first-child]:border-line/60 [&>div>div>div.bg-surface>button>span:first-child]:bg-surface2/50 [&>div>div>div.bg-surface>button>span:first-child]:saturate-75" style={{ animationDelay: delay() }}>
+        <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-semibold tracking-[0.18em] text-muted uppercase">
           <History size={13} />
           История за 7 дней
         </h2>
 
         {isEmpty ? (
-          <div className="flex flex-col items-center rounded-[26px] border border-dashed border-line bg-surface/40 px-6 py-12 text-center">
-            <span className="glow-accent flex h-20 w-20 items-center justify-center rounded-full bg-accent-soft">
-              <Coins size={34} className="text-accent-ink" strokeWidth={1.8} />
+          <div className="flex flex-col items-center rounded-[26px] border border-dashed border-line/60 bg-surface/30 px-6 py-12 text-center">
+            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-surface2/50">
+              <Coins size={34} className="text-muted" strokeWidth={1.8} />
             </span>
             <p className="mt-4 font-display text-[15px] font-semibold">Пока пусто</p>
             <p className="mt-1.5 max-w-[240px] text-sm font-medium text-muted">
@@ -264,14 +264,14 @@ export function HomeScreen({
             </p>
           </div>
         ) : grouped.length === 0 ? (
-          <p className="rounded-[22px] border border-line bg-surface px-4 py-4 text-sm font-medium text-muted">
+          <p className="rounded-[22px] border border-line/60 bg-surface/45 px-4 py-4 text-sm font-medium text-muted">
             За последние 7 дней операций не было.
           </p>
         ) : (
           <TransactionDayGroups groups={grouped} onEdit={onEdit} relative />
         )}
         <button type="button" onClick={onOpenHistory}
-          className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 text-sm font-bold text-accent-ink">
+          className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line/60 bg-surface/35 px-4 text-sm font-semibold text-muted">
           Посмотреть всю историю
           <ChevronRight size={17} aria-hidden="true" />
         </button>

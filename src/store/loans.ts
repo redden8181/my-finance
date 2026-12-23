@@ -63,6 +63,50 @@ export function updateLoanRow(loan: Loan, rowId: string, row: LoanScheduleInput)
 
 type LoanData = Pick<StoredData, "transactions"> & { loans?: Loan[] };
 
+/** История расходов — источник фактически внесённой суммы. График банка не меняем.
+ * Восстанавливаем также старые записи, отредактированные до появления синхронизации.
+ * Не связываем платежи по совпадению имени/суммы и не трогаем отметки без однозначной связи. */
+export function reconcileLoanPayments<T extends LoanData>(data: T): T {
+  if (!Array.isArray(data.loans) || !data.loans.length) return data;
+  const linked = new Map<string, Transaction | null>();
+  const keyOf = (loanId: string, rowId: string) => JSON.stringify([loanId, rowId]);
+  for (const tx of data.transactions) {
+    if (!tx || !tx.loanId || !tx.loanInstallmentId) continue;
+    const key = keyOf(tx.loanId, tx.loanInstallmentId);
+    // Если в старом бэкапе два расхода указывают на одну строку, не угадываем нужный.
+    linked.set(key, linked.has(key) ? null : tx);
+  }
+  let changed = false;
+  const loans = data.loans.map((loan) => {
+    if (!loan || !Array.isArray(loan.schedule)) return loan;
+    let loanChanged = false;
+    const schedule = loan.schedule.map((row) => {
+      if (!row?.paidAt) return row;
+      const tx = linked.get(keyOf(loan.id, row.id));
+      if (!tx || tx.type !== "expense" || typeof tx.amount !== "number") return row;
+      const paidAmount = money(tx.amount);
+      if (paidAmount === null) return row;
+      // Сохраняем дату, если в истории корректная дата; не сбрасываем статус оплаты.
+      const paidAt = typeof tx.date === "string" && Number.isFinite(Date.parse(tx.date)) ? tx.date : row.paidAt;
+      if (row.paidAmount === paidAmount && row.paidAt === paidAt) return row;
+      loanChanged = true;
+      return { ...row, paidAmount, paidAt };
+    });
+    if (!loanChanged) return loan;
+    changed = true;
+    return { ...loan, schedule };
+  });
+  return changed ? { ...data, loans } : data;
+}
+
+export function updateTransactionWithLoanPayment<T extends LoanData>(data: T, id: string, updates: Partial<Transaction>): T {
+  if (!data.transactions.some((tx) => tx.id === id)) return data;
+  return reconcileLoanPayments({
+    ...data,
+    transactions: data.transactions.map((tx) => tx.id === id ? { ...tx, ...updates, id } : tx),
+  });
+}
+
 export function recordLoanPayment<T extends LoanData>(
   data: T, loanId: string, rowId: string, actual: number, now: Date, transactionId: string,
 ): T {

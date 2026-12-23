@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getFutureExpenses, recordFutureExpense } from "../src/store/futureExpenses.ts";
-import { normalizeLoanSchedule, parseLoanAmount, preserveLoanSchedule, recordLoanPayment, updateLoanRow } from "../src/store/loans.ts";
+import { normalizeLoanSchedule, parseLoanAmount, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "../src/store/loans.ts";
 
 const loan = { id: "loan", title: "Автокредит", categoryId: "home", schedule: [
   { id: "dec", dueDate: "2026-12-10", amount: 15000 },
@@ -77,4 +77,49 @@ test("all plans include only the next unpaid loan row and omit linked or closed 
   assert.equal(recordFutureExpense(paid, cards[0], at("2026-12-01"), "duplicate"), paid);
   const closed = { ...paid, loans: [{ ...paid.loans[0], closedAt: now.toISOString() }] };
   assert.deepEqual(getFutureExpenses(closed, now, true), []);
+});
+
+
+test("editing a payment recorded from a reminder updates actual amount without changing its schedule or duplicating expense", () => {
+  const now = at("2026-12-07");
+  const [card] = getFutureExpenses(data, now);
+  const paid = recordFutureExpense(data, card, now, "payment", 11380);
+  const edited = updateTransactionWithLoanPayment(paid, "payment", { amount: 12000 });
+  assert.equal(edited.transactions.length, 1);
+  assert.equal(edited.transactions[0].amount, 12000);
+  assert.equal(edited.loans[0].schedule[0].paidAmount, 12000);
+  assert.equal(edited.loans[0].schedule[0].paidAt, now.toISOString());
+  assert.equal(edited.loans[0].schedule[0].amount, 15000);
+  assert.deepEqual(edited.loans[0].schedule[1], loan.schedule[1]);
+  assert.equal(recordLoanPayment(edited, "loan", "dec", 12000, now, "duplicate"), edited);
+  assert.equal(getFutureExpenses(edited, now, true)[0].id, "jan");
+});
+
+test("loading old data repairs a stale actual payment by IDs and preserves all other records", () => {
+  const now = at("2026-12-07");
+  const paid = recordLoanPayment(data, "loan", "dec", 11380, now, "payment");
+  const stale = JSON.parse(JSON.stringify({ ...paid, transactions: [{ ...paid.transactions[0], amount: 12000 }, { ...paid.transactions[0], id: "other", loanId: undefined, loanInstallmentId: undefined, amount: 999 }], loans: [{ ...paid.loans[0], closedAt: now.toISOString() }], plannedExpenses: [{ id: "unchanged" }] }));
+  const repaired = reconcileLoanPayments(stale);
+  assert.equal(repaired.loans[0].schedule[0].paidAmount, 12000);
+  assert.equal(repaired.loans[0].closedAt, now.toISOString());
+  assert.equal(repaired.transactions, stale.transactions);
+  assert.equal(repaired.plannedExpenses, stale.plannedExpenses);
+  assert.equal(stale.loans[0].schedule[0].paidAmount, 11380);
+  assert.equal(reconcileLoanPayments(repaired), repaired);
+  const unlinked = { ...stale, transactions: stale.transactions.slice(1) };
+  assert.equal(reconcileLoanPayments(unlinked), unlinked);
+  const duplicate = { ...stale, transactions: [...stale.transactions, { ...stale.transactions[0], id: "duplicate", amount: 1 }] };
+  assert.equal(reconcileLoanPayments(duplicate), duplicate);
+});
+
+test("date correction follows linked expense; unrelated transactions cannot change credit", () => {
+  const now = at("2026-12-07");
+  const paid = recordLoanPayment(data, "loan", "dec", 11380, now, "payment");
+  const correctedDate = at("2026-12-08").toISOString();
+  const edited = updateTransactionWithLoanPayment(paid, "payment", { date: correctedDate });
+  assert.equal(edited.loans[0].schedule[0].paidAt, correctedDate);
+  assert.equal(edited.loans[0].schedule[0].dueDate, "2026-12-10");
+  const unrelated = { ...edited, transactions: [...edited.transactions, { ...edited.transactions[0], id: "other", loanId: undefined, loanInstallmentId: undefined }] };
+  const changed = updateTransactionWithLoanPayment(unrelated, "other", { amount: 500 });
+  assert.equal(changed.loans, unrelated.loans);
 });

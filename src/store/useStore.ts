@@ -17,7 +17,7 @@ import type {
 import { monthKeyOf, toISODate } from "../utils/format";
 import { getFutureExpenses, getMonthFutureExpenses, totalFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
 
-import { normalizeLoanSchedule, preserveLoanSchedule, recordLoanPayment, updateLoanRow } from "./loans";
+import { normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
 
 const STORAGE_KEY = "koshelek_app_data";
 
@@ -97,7 +97,7 @@ function loadData(): StoredData {
     if (!raw) return defaultData();
     const parsed = JSON.parse(raw) as Partial<StoredData>;
     const base = defaultData();
-    return {
+    return reconcileLoanPayments<StoredData>({
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       categories:
         Array.isArray(parsed.categories) && parsed.categories.length
@@ -109,7 +109,7 @@ function loadData(): StoredData {
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
       plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [],
       loans: Array.isArray(parsed.loans) ? parsed.loans : [],
-    };
+    });
   } catch {
     return defaultData();
   }
@@ -324,10 +324,7 @@ export function useStore() {
   );
 
   const updateTransaction = useCallback((id: string, updates: Partial<Transaction>) => {
-    setData((prev) => ({
-      ...prev,
-      transactions: prev.transactions.map((t) => (t.id === id ? { ...t, ...updates, id } : t)),
-    }));
+    setData((prev) => updateTransactionWithLoanPayment(prev, id, updates));
   }, []);
 
   const deleteTransaction = useCallback((id: string) => {
@@ -598,7 +595,7 @@ export function useStore() {
       const parsed = JSON.parse(json) as Partial<StoredData>;
       if (!Array.isArray(parsed.transactions) || !Array.isArray(parsed.categories)) return false;
       const base = defaultData();
-      setData({
+      setData(reconcileLoanPayments<StoredData>({
         transactions: parsed.transactions,
         categories: parsed.categories.length
           ? ensureSpecialCategories(parsed.categories)
@@ -609,7 +606,7 @@ export function useStore() {
         debts: Array.isArray(parsed.debts) ? parsed.debts : [],
         plannedExpenses: Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [],
         loans: Array.isArray(parsed.loans) ? parsed.loans : [],
-      });
+      }));
       return true;
     } catch {
       return false;

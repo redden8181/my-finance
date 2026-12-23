@@ -49,7 +49,12 @@ function OverviewTile({ label, amount, kind, onClick, wide = false }: {
       style={{ backgroundImage: background }}>
       <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-[96%] aspect-square opacity-[0.12]" style={{ color }}>
         {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : <>
-          <HandCoins className="absolute -bottom-1 right-0 h-[88%] w-[88%]" strokeWidth={1.6} />
+          <HandCoins aria-hidden="true" className="absolute -bottom-1 right-0 h-[88%] w-[88%]" strokeWidth={1.6}>
+            <g fill="currentColor" stroke="none" fontSize="4.3" fontWeight="700" fontFamily="system-ui, sans-serif" textAnchor="middle">
+              <text x="6" y="6.5">₽</text>
+              <text x="16" y="10.5">₽</text>
+            </g>
+          </HandCoins>
           {kind === "incoming"
             ? <ArrowDownRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} />
             : kind === "outgoing" ? <ArrowUpRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} /> : null}

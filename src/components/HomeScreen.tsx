@@ -25,6 +25,42 @@ import { NOTICE_DAYS, totalFutureExpenses } from "../store/futureExpenses";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { TransactionDayGroups } from "./TransactionDayGroups";
 
+function OverviewTile({ label, amount, kind, onClick }: {
+  label: string;
+  amount: number;
+  kind: "plan" | "incoming" | "outgoing";
+  onClick: () => void;
+}) {
+  const active = kind === "plan" || amount > 0;
+  const tone = kind === "plan" ? "var(--accent-ink)" : kind === "incoming" ? "var(--income)" : "var(--expense)";
+  const color = active ? tone : "var(--muted)";
+  const formatted = formatMoney(amount);
+  const amountClass = formatted.length > 13 ? "text-[10px]" : formatted.length > 10 ? "text-[12px]" : "text-[clamp(13px,3.8vw,16px)]";
+  const fill = kind === "plan" ? "var(--accent)" : tone;
+  const background = active
+    ? `radial-gradient(135% 120% at ${kind === "incoming" ? "0%" : "100%"} 10%, color-mix(in srgb, ${fill} ${kind === "plan" ? 11 : 17}%, transparent) 0%, transparent 76%)`
+    : undefined;
+
+  return (
+    <button type="button" aria-label={label} onClick={onClick}
+      data-overview-tile={kind} data-active={active}
+      className="press relative isolate flex aspect-square min-w-0 flex-col justify-end gap-1.5 overflow-hidden rounded-[20px] border border-line bg-surface p-2.5 text-left focus-visible:outline-2 focus-visible:outline-accent"
+      style={{ backgroundImage: background }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-[96%] w-[96%] opacity-[0.12]" style={{ color }}>
+        {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : <>
+          <HandCoins className="absolute -bottom-1 right-0 h-[88%] w-[88%]" strokeWidth={1.6} />
+          {kind === "incoming"
+            ? <ArrowDownRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} />
+            : <ArrowUpRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} />}
+        </>}
+      </span>
+      <span className="relative flex min-h-[2.35em] items-end text-[clamp(11px,3.25vw,13px)] font-semibold leading-tight text-muted">{label}</span>
+      <span className={`relative min-w-0 font-display font-bold leading-tight tabular-nums [overflow-wrap:anywhere] ${amountClass}`}
+        style={{ color: kind === "plan" ? "var(--ink)" : color }}>{formatted}</span>
+    </button>
+  );
+}
+
 export function HomeScreen({
   onEdit,
   onOpenPlans,
@@ -56,20 +92,6 @@ export function HomeScreen({
     }
     return { iOwe: totals.iOwe / 100, owedToMe: totals.owedToMe / 100 };
   }, [debts, transactions]);
-  const hasOutgoing = debtTotals.iOwe > 0;
-  const hasIncoming = debtTotals.owedToMe > 0;
-  const debtTone = hasOutgoing && !hasIncoming ? "outgoing" : hasIncoming && !hasOutgoing ? "incoming" : hasOutgoing && hasIncoming ? "mixed" : "neutral";
-  const debtIcon = debtTone === "outgoing" ? "bg-expense/15 text-expense"
-    : debtTone === "incoming" ? "bg-income/15 text-income"
-      : "bg-accent-soft text-accent-ink";
-  // Направление цвета соответствует направлению долга; центр остаётся чистым.
-  const debtGradient = debtTone === "outgoing"
-    ? "linear-gradient(90deg, transparent 38%, color-mix(in srgb, var(--expense) 24%, transparent) 100%)"
-    : debtTone === "incoming"
-      ? "linear-gradient(90deg, color-mix(in srgb, var(--income) 24%, transparent) 0%, transparent 62%)"
-      : debtTone === "mixed"
-        ? "linear-gradient(90deg, color-mix(in srgb, var(--income) 24%, transparent) 0%, transparent 43%, transparent 57%, color-mix(in srgb, var(--expense) 24%, transparent) 100%)"
-        : undefined;
   const now = new Date();
   const monthStats = useMemo(
     () => getMonthStats(transactions, now.getFullYear(), now.getMonth()),
@@ -106,8 +128,8 @@ export function HomeScreen({
           aria-hidden
           style={{
             background:
-              "radial-gradient(115% 90% at 100% 0%, var(--orb-1) 0%, transparent 58%)",
-            opacity: 0.65,
+              "radial-gradient(115% 90% at 100% 0%, color-mix(in srgb, var(--accent) 23%, transparent) 0%, var(--orb-1) 22%, transparent 66%)",
+            opacity: 1,
           }}
         />
         <div className="relative p-5 pb-0">
@@ -181,50 +203,10 @@ export function HomeScreen({
         </button>
       </section>
 
-      <section className="animate-rise flex w-full items-center gap-1 rounded-[26px] border border-line bg-surface px-4 py-3" style={{ animationDelay: delay() }}>
-        <button type="button" onClick={() => onOpenPlans("month")} aria-label="Планы на месяц"
-          className="press flex min-h-12 min-w-0 flex-1 items-center gap-2.5 text-left">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft">
-            <Target size={21} className="text-accent-ink" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-muted">Планы на месяц</span>
-            <span className="mt-0.5 block font-display text-[21px] font-bold tabular-nums [overflow-wrap:anywhere]">{formatMoney(monthPlannedTotal)}</span>
-          </span>
-        </button>
-        <button type="button" onClick={() => onOpenPlans("all")} aria-label="Все планы"
-          className="press flex min-h-11 shrink-0 items-center justify-end gap-0.5 py-1 pl-1 text-[12px] font-semibold text-accent-ink">
-          Все планы
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
-      </section>
-
-      <section className="animate-rise" style={{ animationDelay: delay() }}>
-        <button type="button" onClick={onOpenDebts} aria-label="Личные долги" data-debt-tone={debtTone}
-          className="press flex w-full items-center gap-3 rounded-[26px] border border-line bg-surface p-4 text-left"
-          style={{ backgroundImage: debtGradient }}>
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${debtIcon}`}>
-            <HandCoins size={21} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-muted">Долги</span>
-            {debtTone === "neutral" ? (
-              <span className="mt-0.5 block text-[13px] font-medium text-muted">Нет долгов</span>
-            ) : (
-              <span className={`mt-1 grid gap-x-3 gap-y-1.5 ${debtTone === "mixed" ? "grid-cols-2" : "grid-cols-1"}`}>
-                {hasIncoming && <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold text-income">Мне должны</span>
-                  <span className="block font-display text-[19px] font-bold text-income tabular-nums [overflow-wrap:anywhere]">{formatMoney(debtTotals.owedToMe)}</span>
-                </span>}
-                {hasOutgoing && <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold text-expense">Я должен</span>
-                  <span className="block font-display text-[19px] font-bold text-expense tabular-nums [overflow-wrap:anywhere]">{formatMoney(debtTotals.iOwe)}</span>
-                </span>}
-              </span>
-            )}
-          </span>
-          <ChevronRight size={18} className="shrink-0 text-muted" />
-        </button>
+      <section aria-label="Планы и долги" className="animate-rise grid grid-cols-3 gap-2" style={{ animationDelay: delay() }}>
+        <OverviewTile label="Планы на месяц" amount={monthPlannedTotal} kind="plan" onClick={() => onOpenPlans("month")} />
+        <OverviewTile label="Мне должны" amount={debtTotals.owedToMe} kind="incoming" onClick={onOpenDebts} />
+        <OverviewTile label="Я должен" amount={debtTotals.iOwe} kind="outgoing" onClick={onOpenDebts} />
       </section>
 
       <section id="future-expenses-list" className="animate-rise" style={{ animationDelay: delay() }}>
@@ -241,7 +223,7 @@ export function HomeScreen({
           {preview.length === 0 ? (
             <p className="rounded-[22px] border border-dashed border-line bg-surface/40 px-4 py-3 text-sm font-medium text-muted">В ближайшие 10 дней нет платежей.</p>
           ) : preview.map((item, index) => (
-            <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} />
+            <FutureExpenseCard key={`${item.source}:${item.loanId ?? ""}:${item.id}:${item.cycle}`} item={item} index={index} onEditPlanned={onEditPlanned} homePreview />
           ))}
         </div>
       </section>

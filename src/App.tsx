@@ -150,7 +150,7 @@ function AppShell() {
         style={{
           right: "calc(max(0px, (100vw - 430px) / 2) + max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem)))",
           bottom: "max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem))",
-          boxShadow: "0 8px 25px -3px color-mix(in srgb, var(--accent) 56%, transparent), 0 0 16px 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 12px rgba(0,0,0,0.09), inset 0 1px 0 rgba(255,255,255,0.35)",
+          boxShadow: "0 8px 25px -3px color-mix(in srgb, var(--accent) 56%, transparent), 0 0 16px 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 12px rgba(0,0,0,0.09)" + (settings.theme === "dark" ? "" : ", inset 0 1px 0 rgba(255,255,255,0.35)"),
         }}>
         {tab === "home" ? <Plus size={29} strokeWidth={2.8} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
       </button>}

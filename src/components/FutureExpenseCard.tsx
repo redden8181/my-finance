@@ -23,8 +23,8 @@ function dueLabel(daysUntil: number): string {
   return `Через ${duration}`;
 }
 
-export function FutureExpenseCard({ item, index, onEditPlanned }: {
-  item: FutureExpense; index: number; onEditPlanned: (id: string, cycle: string) => void;
+export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = false }: {
+  item: FutureExpense; index: number; onEditPlanned: (id: string, cycle: string) => void; homePreview?: boolean;
 }) {
   const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder } = useAppStore();
   const [open, setOpen] = useState(false);
@@ -38,7 +38,15 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
   const cat = getCategoryById(item.categoryId);
   const title = item.title || cat?.name || "Платёж";
   const icon = cat?.icon || "🏷️";
-  const fill = goal ? "bg-emerald-500" : URGENCY_FILL[item.level];
+  // На главной выделяем только платежи, которые действительно близко.
+  const urgent = homePreview && !goal;
+  const days = item.daysUntil;
+  const fill = goal ? "bg-emerald-500" : !urgent ? URGENCY_FILL[item.level]
+    : days <= 0 ? "bg-red-500" : days <= 2 ? "bg-orange-500" : days <= 3 ? "bg-amber-500"
+      : days <= 5 ? "bg-amber-500/45" : "bg-muted/25";
+  const deadlineTone = !urgent ? "text-muted"
+    : days <= 0 ? "text-red-700 dark:text-red-300" : days <= 2 ? "text-orange-700 dark:text-orange-300"
+      : days <= 3 ? "text-amber-700 dark:text-amber-300" : "text-muted";
   const due = item.dueDate.toISOString();
 
   return (
@@ -64,7 +72,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned }: {
               </span>
             )}
           </span>
-          <span className="max-w-[38%] shrink-0 text-right text-[11px] font-semibold leading-tight text-muted">
+          <span className={`max-w-[38%] shrink-0 text-right text-[11px] font-semibold leading-tight ${deadlineTone}`}>
             {goal && item.daysUntil < 0 ? "Срок прошёл" : dueLabel(item.daysUntil)}
           </span>
         </span>

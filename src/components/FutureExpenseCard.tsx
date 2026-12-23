@@ -52,7 +52,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
   const creditWords = /(?:^|[^\p{L}])(?:авто)?кредит\p{L}*(?=$|[^\p{L}])|(?:^|[^\p{L}])(?:ипотек\p{L}*|рассрочк\p{L}*)(?=$|[^\p{L}])/iu;
   const highlightLoan = homePreview && !goal && (loan || creditWords.test(title) || creditWords.test(cat?.name ?? ""));
   const loanBackground = highlightLoan
-    ? "linear-gradient(115deg, color-mix(in srgb, #759be0 23%, var(--surface)) 0%, color-mix(in srgb, #759be0 10%, var(--surface)) 100%)"
+    ? "linear-gradient(90deg, var(--surface) 0%, color-mix(in srgb, #759be0 7%, var(--surface)) 38%, color-mix(in srgb, #759be0 28%, var(--surface)) 100%)"
     : undefined;
 
   return (
@@ -63,7 +63,8 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
         data-payment-tone={highlightLoan ? "credit" : undefined}
         style={{ animationDelay: `${Math.min(index, 6) * 55}ms`, backgroundImage: loanBackground }}
       >
-        <span className="flex items-center gap-3">
+        {highlightLoan && <Landmark aria-hidden="true" data-credit-watermark className="pointer-events-none absolute -right-2 -top-2 h-[110%] w-auto aspect-square text-sky-800/12 dark:text-sky-300/12" strokeWidth={1.6} />}
+        <span className="relative flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-xl">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{title}</span>
@@ -75,7 +76,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
             </span>}
             {item.monthly && (
               <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${highlightLoan ? "text-sky-800 dark:text-sky-300" : "text-muted"}`}>
-                {loan || highlightLoan ? <Landmark size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />} {loan ? "По графику кредита" : "Каждый месяц"}
+                {!highlightLoan && (loan ? <Landmark size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />)} {loan ? "По графику кредита" : "Каждый месяц"}
               </span>
             )}
           </span>

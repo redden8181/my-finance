@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { House, Plus, Settings, WifiOff } from "lucide-react";
+import { Settings, WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
 import type { Transaction, PlannedExpense } from "./types";
 import { AddPlannedScreen } from "./components/AddPlannedScreen";
@@ -9,6 +9,7 @@ import { DebtsScreen } from "./components/DebtsScreen";
 import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { EdgeActionButton } from "./components/EdgeActionButton";
 
 type WalletScreen = "home" | "plans" | "debts" | "analytics" | "settings";
 type Overlay = null | "add" | "edit" | "planned";
@@ -145,17 +146,8 @@ function AppShell() {
         {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
       </main>
 
-      {!overlay && <button type="button" onClick={tab === "home" ? openNewTransaction : () => openTab("home")}
-        aria-label={tab === "home" ? "Добавить операцию" : "Назад на главную"}
-        aria-haspopup={tab === "home" ? "dialog" : undefined}
-        className="press fixed z-40 flex h-[58px] w-[58px] items-center justify-center rounded-full border border-line/80 bg-surface/75 text-accent-ink backdrop-blur-xl backdrop-saturate-150 focus-visible:outline-2 focus-visible:outline-accent"
-        style={{
-          right: "calc(max(0px, (100vw - 430px) / 2) + max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem)))",
-          bottom: "max(4.25rem, calc(env(safe-area-inset-bottom) + 1.25rem), calc(env(safe-area-inset-right) + 1.25rem))",
-          boxShadow: "0 8px 25px -3px color-mix(in srgb, var(--accent) 56%, transparent), 0 0 16px 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 12px rgba(0,0,0,0.09)" + (settings.theme === "dark" ? "" : ", inset 0 1px 0 rgba(255,255,255,0.35)"),
-        }}>
-        {tab === "home" ? <Plus size={29} strokeWidth={2.8} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
-      </button>}
+      <EdgeActionButton home={tab === "home"} hidden={overlay !== null}
+        onActivate={tab === "home" ? openNewTransaction : () => openTab("home")} />
 
       {/* overlays */}
       {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}

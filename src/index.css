@@ -217,3 +217,57 @@ html[data-wallet-fullscreen-active] body {
 html[data-wallet-fullscreen-active] #root {
   visibility: hidden;
 }
+
+/* Thumb-reachable glass edge action. Position is shared by add/home. */
+.wallet-edge-action {
+  position: fixed;
+  z-index: 40;
+  right: max(env(safe-area-inset-right), calc((100% - 430px) / 2));
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 51px;
+  height: 68px;
+  padding: 0 3px 0 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-right: 0;
+  border-radius: 22px 0 0 22px;
+  color: var(--accent-ink);
+  background: linear-gradient(133deg, color-mix(in srgb, var(--surface) 17%, transparent),
+    color-mix(in srgb, var(--accent) 6%, transparent) 55%, color-mix(in srgb, var(--surface) 26%, transparent));
+  -webkit-backdrop-filter: blur(3px) saturate(155%);
+  backdrop-filter: blur(3px) saturate(155%);
+  box-shadow: inset 2px 1px 5px -2px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset -1px -2px 7px -3px color-mix(in srgb, var(--ink) 25%, transparent),
+    -4px 5px 17px -7px color-mix(in srgb, var(--ink) 35%, transparent),
+    -3px 0 18px -9px color-mix(in srgb, var(--accent) 45%, transparent);
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.wallet-edge-action[hidden] { display: none; }
+.wallet-edge-action::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0 2px 2px;
+  border-radius: 20px 0 0 20px;
+  pointer-events: none;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--surface) 28%, transparent),
+    transparent 40%, transparent 60%, color-mix(in srgb, var(--surface) 10%, transparent));
+}
+.wallet-edge-action svg {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--surface) 72%, transparent));
+}
+.wallet-edge-action[data-dragging="true"] { cursor: grabbing; }
+@supports not (backdrop-filter: blur(3px)) {
+  .wallet-edge-action { background-color: color-mix(in srgb, var(--surface) 55%, transparent); }
+}

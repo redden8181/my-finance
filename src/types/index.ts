@@ -95,6 +95,7 @@ export interface LoanInstallment extends LoanScheduleInput {
   id: string;
   paidAmount?: number;
   paidAt?: string;
+  historicalPaid?: boolean; // confirmed historical installment; no transaction generated
 }
 
 export interface Loan {
@@ -105,6 +106,9 @@ export interface Loan {
   createdAt: string;
   closedAt?: string;
   linkedSource?: { source: "transaction" | "plan"; id: string };
+  historicalBefore?: string; // cutoff used only when importing or explicitly editing historical status
+  monthlyAnchorDay?: number; // original day retained through short months and repeated deferrals
+  deferredPayments?: { from: string; to: string; createdAt: string; amount: number }[];
 }
 
 export interface StoredData {

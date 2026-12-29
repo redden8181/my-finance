@@ -62,6 +62,78 @@ export function normalizeLoanSchedule(rows: LoanScheduleInput[]): LoanScheduleIn
   return sortRows(normalized);
 }
 
+/** Mark installments the user confirms were paid before the selected date.
+ * Do not fabricate a transaction or an exact payment amount/date. */
+export function markHistoricalLoanInstallments(rows: LoanInstallment[], beforeDate: string, today: string): LoanInstallment[] {
+  if (!loanDate(beforeDate) || !loanDate(today) || beforeDate > today) return rows;
+  let changed = false;
+  const schedule = rows.map(row => {
+    if (row.paidAt || !loanDate(row.dueDate) || row.dueDate >= beforeDate) return row;
+    changed = true;
+    return { ...row, paidAt: `${row.dueDate}T12:00:00`, historicalPaid: true };
+  });
+  return changed ? schedule : rows;
+}
+
+/** Rebuild the monthly due dates by index while keeping every ID, amount and real payment.
+ * Only inferred historical statuses are recalculated; recorded transactions remain untouched. */
+export function rescheduleMonthlyLoan(loan: Loan, firstDate: string, today: string, historicalBefore?: string): Loan {
+  if (loan.closedAt || !loanDate(firstDate) || !loanDate(today) || (historicalBefore && (!loanDate(historicalBefore) || historicalBefore > today))) return loan;
+  const previous = sortRows(loan.schedule);
+  if (!previous.length || previous.length > MAX_GENERATED_INSTALLMENTS) return loan;
+  const origin = loanDate(previous[0].dueDate);
+  const start = loanDate(firstDate)!;
+  if (!origin) return loan;
+  const shiftedDates = previous.map(row => {
+    const date=loanDate(row.dueDate);
+    if (!date) return null;
+    const offset=(date.getFullYear()-origin.getFullYear())*12+date.getMonth()-origin.getMonth();
+    return moveLoanDate(start,offset,start.getDate());
+  });
+  const dates = firstDate === previous[0].dueDate ? previous.map(row=>row.dueDate) : shiftedDates;
+  if (dates.some(date=>!date) || new Set(dates).size !== dates.length) return loan;
+  const moved = previous.map((row, i) => {
+    const next = { ...row, dueDate: dates[i]! };
+    if (row.historicalPaid) {
+      delete next.paidAt;
+      delete next.paidAmount;
+      delete next.historicalPaid;
+    }
+    return next;
+  });
+  const schedule = historicalBefore ? markHistoricalLoanInstallments(moved, historicalBefore, today) : moved;
+  return { ...loan, schedule, historicalBefore, monthlyAnchorDay: firstDate === previous[0].dueDate ? loan.monthlyAnchorDay : start.getDate() };
+}
+
+function moveLoanDate(date: Date, months: number, anchor = date.getDate()): string | null {
+  const month = new Date(date.getFullYear(), date.getMonth() + months, 1, 12);
+  const last = new Date(month.getFullYear(), month.getMonth()+1, 0, 12).getDate();
+  const result = toISODate(new Date(month.getFullYear(), month.getMonth(), Math.min(anchor,last), 12));
+  return loanDate(result) ? result : null;
+}
+
+/** An agreed payment deferral, not payment or forgiveness. Move the next and all
+ * following unpaid installments one calendar month, retaining their IDs and amounts.
+ * Reject stale confirmation, collisions, or any later actually paid installment. */
+export function deferNextLoanPayment(loan: Loan, rowId: string, expectedDueDate: string, now: Date): Loan {
+  const sorted = sortRows(loan.schedule);
+  const next = nextLoanInstallment(loan);
+  if (!next || next.id!==rowId || next.dueDate!==expectedDueDate || !Number.isFinite(now.getTime())) return loan;
+  const index=sorted.findIndex(row=>row.id===rowId);
+  const tail=sorted.slice(index);
+  if (tail.some(row=>row.paidAt)) return loan;
+  const parsed=sorted.map(row=>loanDate(row.dueDate));
+  if (parsed.some(date=>!date)) return loan;
+  const inferredAnchor=parsed.reduce((max,date)=>Math.max(max,date!.getDate()),1);
+  const anchor=Number.isInteger(loan.monthlyAnchorDay)&&loan.monthlyAnchorDay!>=1&&loan.monthlyAnchorDay!<=31 ? loan.monthlyAnchorDay! : inferredAnchor;
+  const anchored=parsed.every(date=>moveLoanDate(date!,0,anchor)===toISODate(date!));
+  const shifted=tail.map((row,i)=>({...row,dueDate:moveLoanDate(parsed[index+i]!,1,anchored?anchor:undefined)}));
+  if (shifted.some(row=>!row.dueDate)) return loan;
+  const schedule=[...sorted.slice(0,index),...shifted.map(row=>({...row,dueDate:row.dueDate!}))];
+  if (new Set(schedule.map(row=>row.dueDate)).size!==schedule.length) return loan;
+  return {...loan,schedule:sortRows(schedule),monthlyAnchorDay:anchored?anchor:loan.monthlyAnchorDay,deferredPayments:[...(loan.deferredPayments??[]),{from:expectedDueDate,to:shifted[0].dueDate!,createdAt:now.toISOString(),amount:next.amount}]};
+}
+
 export function nextLoanInstallment(loan: Loan): LoanInstallment | undefined {
   return loan.closedAt ? undefined : sortRows(loan.schedule).find((row) => !row.paidAt);
 }
@@ -116,9 +188,9 @@ export function reconcileLoanPayments<T extends LoanData>(data: T): T {
       if (paidAmount === null) return row;
       // Сохраняем дату, если в истории корректная дата; не сбрасываем статус оплаты.
       const paidAt = typeof tx.date === "string" && Number.isFinite(Date.parse(tx.date)) ? tx.date : row.paidAt;
-      if (row.paidAmount === paidAmount && row.paidAt === paidAt) return row;
+      if (row.paidAmount === paidAmount && row.paidAt === paidAt && !row.historicalPaid) return row;
       loanChanged = true;
-      return { ...row, paidAmount, paidAt };
+      return { ...row, paidAmount, paidAt, historicalPaid: undefined };
     });
     if (!loanChanged) return loan;
     changed = true;

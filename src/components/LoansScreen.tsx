@@ -10,7 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
-import { loanDate, nextLoanInstallment, parseLoanAmount } from "../store/loans";
+import { loanDate, nextLoanInstallment, parseLoanAmount, rescheduleMonthlyLoan } from "../store/loans";
 import type { Loan, LoanInstallment } from "../types";
 import { formatDateFull, formatMoney, toISODate } from "../utils/format";
 import {
@@ -21,11 +21,12 @@ import {
   loanSecondary,
 } from "./LoanEditor";
 import { Sheet } from "./Sheet";
+import { LoanSkipSheet } from "./LoanSkipSheet";
 
 type Action =
   | { kind: "new"; pdf: boolean }
-  | { kind: "replace" | "close"; loanId: string }
-  | { kind: "pay" | "edit"; loanId: string; installmentId: string };
+  | { kind: "replace" | "close" | "reschedule"; loanId: string }
+  | { kind: "pay" | "edit" | "skip"; loanId: string; installmentId: string };
 
 const dueLabel = (isoDay: string) => formatDateFull(`${isoDay}T12:00:00`);
 const badge = "rounded-full px-2.5 py-1 text-[11px] leading-none font-bold";
@@ -93,7 +94,12 @@ function LoanCard({
               <Check size={17} aria-hidden="true" /> Записать платёж
             </button>
           )}
+          {next && <button type="button" onClick={()=>onAction({kind:"skip",loanId:loan.id,installmentId:next.id})} className={`w-full ${loanSecondary}`}>Пропустить платёж</button>}
+          {(loan.deferredPayments?.length??0)>0 && <p className="text-xs text-muted">Последний перенос: {dueLabel(loan.deferredPayments!.at(-1)!.from)} → {dueLabel(loan.deferredPayments!.at(-1)!.to)}</p>}
           <div className="flex flex-wrap gap-2">
+            <button type="button" className={`w-full ${loanSecondary}`} onClick={() => onAction({ kind: "reschedule", loanId: loan.id })}>
+              <Pencil size={15} aria-hidden="true" /> Редактировать кредит
+            </button>
             <button type="button" className={`flex-1 ${loanSecondary}`} onClick={() => onAction({ kind: "replace", loanId: loan.id })}>
               <FileUp size={15} aria-hidden="true" /> Обновить график
             </button>
@@ -118,7 +124,7 @@ function LoanCard({
                 )}
               </div>
               {item.paidAt ? (
-                <span className={`${badge} bg-income-soft text-income`}>Оплачен</span>
+                <span className={`${badge} bg-income-soft text-income`}>{item.historicalPaid ? "Оплачен ранее" : "Оплачен"}</span>
               ) : loan.closedAt ? (
                 <span className={`${badge} bg-surface2 text-muted`}>Не записан</span>
               ) : (
@@ -219,6 +225,38 @@ function InstallmentSheet({
   );
 }
 
+function LoanRescheduleSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
+  const { rescheduleLoan } = useAppStore();
+  const today = toISODate(new Date());
+  const [first, setFirst] = useState(sortedSchedule(loan)[0]?.dueDate ?? today);
+  const [confirmed, setConfirmed] = useState(false);
+  const [history, setHistory] = useState(Boolean(loan.historicalBefore) || loan.schedule.some(row => row.dueDate < today && !row.paidAt));
+  const [before, setBefore] = useState(loan.historicalBefore && loan.historicalBefore <= today ? loan.historicalBefore : today);
+  const valid = loanDate(first) !== null && (!history || (loanDate(before) !== null && before <= today));
+  const preview = valid ? rescheduleMonthlyLoan(loan, first, today, history ? before : undefined) : loan;
+  const past = preview.schedule.filter(row => row.historicalPaid).length;
+  const actual = loan.schedule.filter(row => row.paidAt && !row.historicalPaid).length;
+  const next = nextLoanInstallment(preview);
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!valid || !confirmed || preview === loan) return;
+    rescheduleLoan(loan.id, first, history ? before : undefined); onClose();
+  };
+  return <Sheet open onClose={onClose}>
+    <form className="space-y-4 pb-1" onSubmit={submit}>
+      <h2 className="font-display text-[17px] font-semibold">Редактировать кредит</h2>
+      <p className="text-[13px] leading-relaxed text-muted">{loan.title} · Измените дату первого платежа. Остальные даты будут пересчитаны по месяцам, суммы и число взносов сохранятся.</p>
+      <LoanDateField label="Дата первого платежа" value={first} onChange={value=>{setFirst(value);setConfirmed(false);}} />
+      <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={history} onChange={event=>{setHistory(event.target.checked);setConfirmed(false);}} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Прошлые взносы уже оплачены</label>
+      {history && <div className="space-y-1"><LoanDateField label="Оплачено до даты (не включительно)" max={today} value={before} onChange={value=>{setBefore(value);setConfirmed(false);}}/><p className="text-xs text-muted">Будет отмечено ранее оплаченных: {past}. Выбранная дата и последующие не отмечаются автоматически.</p></div>}
+      {valid && preview !== loan && <div className="space-y-2 rounded-2xl bg-accent-soft p-3 text-sm"><p>Первый: <b>{dueLabel(preview.schedule[0].dueDate)}</b></p><p>Последний: <b>{dueLabel(preview.schedule.at(-1)!.dueDate)}</b></p><p>Следующий: <b>{next ? `${dueLabel(next.dueDate)} · ${formatMoney(next.amount)}` : "Все взносы отмечены"}</b></p></div>}
+      <p className="text-xs leading-relaxed text-muted">{actual ? `Фактические оплаты (${actual}) и связанные расходы останутся прежними. ` : ""}История операций и баланс не изменятся.</p>
+      <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl bg-surface2/55 p-3 text-sm font-semibold"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Подтверждаю новый график</label>
+      <button type="submit" disabled={!valid || !confirmed || preview === loan} className={loanPrimary}><Check size={18}/>Сохранить кредит</button>
+    </form>
+  </Sheet>;
+}
+
 export function LoansScreen() {
   const { loans, closeLoan } = useAppStore();
   const [action, setAction] = useState<Action | null>(null);
@@ -270,6 +308,8 @@ export function LoansScreen() {
       )}
 
       {action?.kind === "new" && <LoanEditor mode="new" startWithPdf={action.pdf} onClose={dismiss} />}
+      {action?.kind === "skip" && activeLoan && installment && <LoanSkipSheet loan={activeLoan} installment={installment} onClose={dismiss} />}
+      {action?.kind === "reschedule" && activeLoan && <LoanRescheduleSheet loan={activeLoan} onClose={dismiss} />}
       {action?.kind === "replace" && activeLoan && <LoanEditor mode="replace" loan={activeLoan} onClose={dismiss} />}
       {(action?.kind === "pay" || action?.kind === "edit") && activeLoan && installment && (
         <InstallmentSheet key={`${action.kind}:${installment.id}`} onClose={dismiss} loan={activeLoan} installment={installment} kind={action.kind} />

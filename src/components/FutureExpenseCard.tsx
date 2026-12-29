@@ -6,6 +6,7 @@ import { formatDateFull, formatDateShort, formatMoney, pluralize } from "../util
 import { savingsTransactions, reservedForGoal } from "../store/savings";
 import { parseLoanAmount } from "../store/loans";
 import { Sheet } from "./Sheet";
+import { LoanSkipSheet } from "./LoanSkipSheet";
 
 const URGENCY_FILL = {
   none: "bg-line",
@@ -27,12 +28,15 @@ function dueLabel(daysUntil: number): string {
 export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = false }: {
   item: FutureExpense; index: number; onEditPlanned: (id: string, cycle: string) => void; homePreview?: boolean;
 }) {
-  const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder, transactions, releaseSavings } = useAppStore();
+  const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder, transactions, releaseSavings, loans } = useAppStore();
   const [open, setOpen] = useState(false);
+  const [skipOpen,setSkipOpen]=useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmReturn,setConfirmReturn]=useState(false);
   const [actualText, setActualText] = useState(String(item.amount).replace(".", ","));
   const loan = item.source === "loan";
+  const linkedLoan=loan?loans.find(l=>l.id===item.loanId):undefined;
+  const installment=linkedLoan?.schedule.find(row=>row.id===item.id && row.dueDate===item.cycle);
   const goal = item.goalSaved !== undefined;
   const savings = savingsProgress(item, new Date());
   const reserved=goal ? reservedForGoal(transactions,item.id) : 0;
@@ -150,6 +154,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
               <Check size={18} strokeWidth={3} /> {goal ? "Завершить цель и записать расход" : item.monthly ? "Да, оплатил" : "Да, потратил"}
             </button>
             )}
+            {loan && linkedLoan && installment && <button type="button" onClick={()=>{setOpen(false);setSkipOpen(true);}} className="press flex h-13 items-center justify-center gap-2 rounded-2xl border border-line bg-surface2 text-[15px] font-bold text-ink">Пропустить платёж</button>}
             {item.source === "plan" && (
               <button type="button" onClick={() => {
                 setOpen(false);
@@ -181,6 +186,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
           </div>
         </div>
       </Sheet>
+      {skipOpen && linkedLoan && installment && <LoanSkipSheet loan={linkedLoan} installment={installment} onClose={()=>setSkipOpen(false)}/>}
     </>
   );
 }

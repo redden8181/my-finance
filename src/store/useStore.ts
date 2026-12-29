@@ -17,7 +17,7 @@ import type {
 import { monthKeyOf, toISODate } from "../utils/format";
 import { getFutureExpenses, getMonthFutureExpenses, totalFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
 
-import { normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
+import { deferNextLoanPayment, markHistoricalLoanInstallments, normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, rescheduleMonthlyLoan, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
 
 import { SAVINGS_CATEGORY_ID, isSavingsTransfer, summarizeTransactions, reservedForGoal, recordSavingsDeposit, returnSavings, correctSavingsDeposit, deleteSavingsDeposit } from "./savings";
 
@@ -642,14 +642,15 @@ export function useStore() {
   }, []);
 
   const addLoan = useCallback((input: {
-    title: string; categoryId: string; schedule: LoanScheduleInput[]; linkedSource?: Loan["linkedSource"];
+    title: string; categoryId: string; schedule: LoanScheduleInput[]; linkedSource?: Loan["linkedSource"]; historicalBefore?: string;
   }) => {
     const schedule = normalizeLoanSchedule(input.schedule);
     const title = input.title.trim();
     if (!schedule || !title) return;
+    const rows = schedule.map((row) => ({ ...row, id: uuid() }));
     const loan: Loan = {
-      id: uuid(), title, categoryId: input.categoryId, linkedSource: input.linkedSource,
-      schedule: schedule.map((row) => ({ ...row, id: uuid() })),
+      id: uuid(), title, categoryId: input.categoryId, linkedSource: input.linkedSource, historicalBefore: input.historicalBefore,
+      schedule: input.historicalBefore ? markHistoricalLoanInstallments(rows, input.historicalBefore, toISODate(new Date())) : rows,
       createdAt: new Date().toISOString(),
     };
     setData((prev) => {
@@ -668,6 +669,16 @@ export function useStore() {
     const today = toISODate(new Date());
     const ids = schedule.map(() => uuid());
     setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId ? preserveLoanSchedule(loan, schedule, today, ids) : loan) }));
+  }, []);
+
+  const skipLoanPayment = useCallback((loanId: string, rowId: string, dueDate: string) => {
+    const now = new Date();
+    setData(prev => ({ ...prev, loans: prev.loans.map(loan => loan.id === loanId ? deferNextLoanPayment(loan, rowId, dueDate, now) : loan) }));
+  }, []);
+
+  const rescheduleLoan = useCallback((loanId: string, firstDate: string, historicalBefore?: string) => {
+    const today = toISODate(new Date());
+    setData(prev => ({ ...prev, loans: prev.loans.map(loan => loan.id === loanId ? rescheduleMonthlyLoan(loan, firstDate, today, historicalBefore) : loan) }));
   }, []);
 
   const editLoanInstallment = useCallback((loanId: string, rowId: string, row: LoanScheduleInput) => {
@@ -705,6 +716,8 @@ export function useStore() {
     loans: data.loans,
     addLoan,
     closeLoan,
+    rescheduleLoan,
+    skipLoanPayment,
     replaceLoanSchedule,
     editLoanInstallment,
     payLoanInstallment,

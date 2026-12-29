@@ -78,6 +78,8 @@ export function LoanEditor({
   const [firstDate,setFirstDate]=useState("");
   const [monthlyText,setMonthlyText]=useState("");
   const [totalText,setTotalText]=useState("");
+  const [historicalPaid,setHistoricalPaid]=useState(true);
+  const [historicalBefore,setHistoricalBefore]=useState(today);
   const autoMode=generatorAvailable && scheduleMode==="auto";
   const autoSchedule=useMemo(()=>{
     const monthly=parseLoanAmount(monthlyText);
@@ -114,7 +116,11 @@ export function LoanEditor({
   }, [rows, mode, today, blockedReplacementDates]);
   const duplicateRows = new Set(rows.map((row) => row.dueDate)).size < rows.length;
   const draftReady=autoMode ? autoSchedule!==null : rows.length > 0 && parsedRows.every((row) => row !== null) && !duplicateRows;
-  const canSave = !loading && !preview && draftReady
+  const newRows = autoMode ? autoSchedule ?? [] : parsedRows.filter((row): row is LoanScheduleInput => row !== null);
+  const hasHistorical = mode === "new" && newRows.some(row => row.dueDate < today);
+  const historicalValid = !hasHistorical || !historicalPaid || (loanDate(historicalBefore) !== null && historicalBefore <= today);
+  const countHistorical = hasHistorical && historicalPaid ? newRows.filter(row => row.dueDate < historicalBefore).length : 0;
+  const canSave = !loading && !preview && draftReady && historicalValid
     && (mode === "replace" ? Boolean(loan && !loan.closedAt) : Boolean(title.trim() && categoryId));
 
   const closeEditor = () => {
@@ -183,7 +189,7 @@ export function LoanEditor({
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     if (mode === "new") {
       const linkedSource: LinkedSource | undefined = linked && { source: linked.source, id: linked.id };
-      addLoan({ title: title.trim(), categoryId, schedule, linkedSource });
+      addLoan({ title: title.trim(), categoryId, schedule, linkedSource, historicalBefore: hasHistorical && historicalPaid ? historicalBefore : undefined });
     } else if (loan) {
       replaceLoanSchedule(loan.id, schedule);
     }
@@ -301,7 +307,7 @@ export function LoanEditor({
             <h3 className="flex items-center gap-2 text-sm font-bold"><Calculator size={17} className="text-accent-ink"/> Рассчитать график</h3>
             <label className="block space-y-1.5"><span className="text-sm font-bold">Первый платёж</span><LoanDateInput aria-label="Дата первого платежа" value={firstDate} onChange={event=>setFirstDate(event.target.value)}/></label>
             <label className="block space-y-1.5"><span className="text-sm font-bold">Ежемесячный платёж, ₽</span><input aria-label="Ежемесячный платёж" inputMode="decimal" value={monthlyText} onChange={event=>setMonthlyText(event.target.value)} placeholder="15 000" className={loanField}/></label>
-            <label className="block space-y-1.5"><span className="text-sm font-bold">Общая сумма к погашению, ₽</span><input aria-label="Общая сумма к погашению" inputMode="decimal" value={totalText} onChange={event=>setTotalText(event.target.value)} placeholder="100 000" className={loanField}/><span className="block text-xs leading-relaxed text-muted">Введи полную оставшуюся сумму всех взносов, включая проценты. Это не расчёт банковских процентов.</span></label>
+            <label className="block space-y-1.5"><span className="text-sm font-bold">Общая сумма к погашению, ₽</span><input aria-label="Общая сумма к погашению" inputMode="decimal" value={totalText} onChange={event=>setTotalText(event.target.value)} placeholder="100 000" className={loanField}/><span className="block text-xs leading-relaxed text-muted">Введи общую сумму всех взносов начиная с выбранной даты, включая проценты. Это не расчёт банковских процентов.</span></label>
             {autoSchedule && <div className="space-y-2 rounded-2xl border border-accent/30 bg-accent-soft p-3" aria-label="Предварительный график">
               <div className="flex items-center justify-between gap-2 text-sm font-semibold"><span>Количество платежей</span><b className="font-display text-accent-ink">{autoSchedule.length}</b></div>
               <div className="flex items-center justify-between gap-2 text-xs"><span className="text-muted">Первый взнос</span><b>{loanDateFormat.format(loanDate(autoSchedule[0].dueDate)!)} · {formatMoney(autoSchedule[0].amount)}</b></div>
@@ -375,6 +381,13 @@ export function LoanEditor({
             Проверьте график: {rows.length} · {formatMoney(parsedRows.reduce((total, row) => total + (row?.amount ?? 0), 0))}
           </p>
         )}
+        {hasHistorical && <section className="space-y-2 rounded-[22px] border border-line bg-surface2/35 p-3">
+          <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={historicalPaid} onChange={event=>setHistoricalPaid(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Прошлые взносы уже оплачены</label>
+          {historicalPaid && <>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold">Считать оплаченными до даты (не включительно)</span><LoanDateInput aria-label="Считать оплаченными до даты" value={historicalBefore} max={today} onChange={event=>setHistoricalBefore(event.target.value)}/></label>
+            <p className="text-xs leading-relaxed text-muted">Взносов до этой даты, которые будут отмечены: {countHistorical}. Взнос в выбранный день и будущие останутся неоплаченными. Баланс и история расходов не изменятся.</p>
+          </>}
+        </section>}
         <button type="submit" disabled={!canSave} className={loanPrimary}>
           <Check size={18} aria-hidden="true" /> {mode === "replace" ? "Подтвердить новый график" : "Сохранить кредит"}
         </button>
@@ -383,11 +396,11 @@ export function LoanEditor({
   );
 }
 
-export function LoanDateField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+export function LoanDateField({ value, onChange, label = "Дата взноса", max }: { value: string; onChange: (date: string) => void; label?: string; max?: string }) {
   return (
     <label className="block space-y-1.5">
-      <span className="flex items-center gap-1.5 text-sm font-bold"><CalendarDays size={15} aria-hidden="true" /> Дата взноса</span>
-      <LoanDateInput value={value} onChange={(event) => onChange(event.target.value)} />
+      <span className="flex items-center gap-1.5 text-sm font-bold"><CalendarDays size={15} aria-hidden="true" /> {label}</span>
+      <LoanDateInput value={value} aria-label={label} max={max} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

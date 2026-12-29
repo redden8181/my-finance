@@ -59,25 +59,24 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
   // Оформление без изменения финансовой логики: график кредита или явно названный кредитный платёж.
   const creditWords = /(?:^|[^\p{L}])(?:авто)?кредит\p{L}*(?=$|[^\p{L}])|(?:^|[^\p{L}])(?:ипотек\p{L}*|рассрочк\p{L}*)(?=$|[^\p{L}])/iu;
   const highlightLoan = homePreview && !goal && (loan || creditWords.test(title) || creditWords.test(cat?.name ?? ""));
-  const loanBackground = highlightLoan
-    ? "linear-gradient(90deg, var(--surface) 0%, color-mix(in srgb, #759be0 7%, var(--surface)) 38%, color-mix(in srgb, #759be0 28%, var(--surface)) 100%)"
-    : undefined;
+
 
   return (
     <>
       <button
         onClick={() => { setOpen(true); setConfirmDelete(false); setConfirmReturn(false); setActualText(String(item.amount).replace(".", ",")); }}
-        className="wallet-silk-card press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
-        data-payment-tone={highlightLoan ? "credit" : undefined}
-        style={{ animationDelay: `${Math.min(index, 6) * 55}ms`, backgroundImage: loanBackground }}
+        className="wallet-silk-card wallet-silk-payment press animate-rise relative isolate block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
+        data-payment-tone={highlightLoan || loan ? "credit" : goal ? "goal" : item.monthly ? "regular" : "one-time"}
+        data-payment-urgency={days <= 0 && !goal ? "due" : days <= 2 && !goal ? "soon" : "normal"}
+        style={{ animationDelay: `${Math.min(index, 6) * 55}ms` }}
       >
         {highlightLoan && <Landmark aria-hidden="true" data-credit-watermark className="pointer-events-none absolute -right-2 -top-2 h-[110%] w-auto aspect-square text-sky-800/12 dark:text-sky-300/12" strokeWidth={1.6} />}
         <span className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-xl">{icon}</span>
+          <span className="wallet-silk-payment-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-xl">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{title}</span>
             <span className="mt-0.5 block text-xs font-medium text-muted">
-              {item.daysUntil > NOTICE_DAYS ? formatDateFull(due) : formatDateShort(due)} · <span className="tabular-nums">{formatMoney(item.amount)}</span>
+              {item.daysUntil > NOTICE_DAYS ? formatDateFull(due) : formatDateShort(due)}
             </span>
             {goal && <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
               <PiggyBank size={12} aria-hidden="true" /> Цель накоплений
@@ -88,8 +87,11 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
               </span>
             )}
           </span>
-          <span className={`max-w-[38%] shrink-0 text-right text-[11px] font-semibold leading-tight ${deadlineTone}`}>
-            {goal && item.daysUntil < 0 ? "Срок прошёл" : dueLabel(item.daysUntil)}
+          <span className="flex max-w-[43%] min-w-0 shrink-0 flex-col items-end gap-1.5 text-right">
+            <span className="wallet-silk-payment-amount font-display text-[clamp(11px,3.8vw,15px)] font-bold leading-tight tabular-nums [overflow-wrap:anywhere]">{formatMoney(item.amount)}</span>
+            <span className={`wallet-silk-deadline rounded-full px-2 py-1 text-[10px] font-semibold leading-tight ${deadlineTone}`}>
+              {goal && item.daysUntil < 0 ? "Срок прошёл" : dueLabel(item.daysUntil)}
+            </span>
           </span>
         </span>
         {goal && (
@@ -101,7 +103,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
             {savings.remaining > 0 && <span className="mt-0.5 block">{item.daysUntil > 0 ? `Откладывать ~${formatMoney(savings.perMonth)}/мес.` : "Осталось накопить к сроку"}</span>}
           </span>
         )}
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-surface2">
+        <span aria-hidden="true" className="wallet-silk-track pointer-events-none absolute inset-x-4 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-surface2">
           <span className={`block h-full rounded-full ${fill}`} style={{ width: `${(goal ? savings.progress : item.progress) * 100}%` }} />
         </span>
       </button>

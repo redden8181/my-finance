@@ -33,9 +33,9 @@ export function TransactionItem({
           setSheetOpen(true);
           setConfirming(false);
         }}
-        className="press flex w-full items-center gap-3 px-1 py-3 text-left"
+        className="wallet-silk-transaction press flex w-full items-center gap-3 px-1 py-3 text-left"
       >
-        <span className="flex h-10.5 w-10.5 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-lg">
+        <span className="wallet-silk-transaction-icon flex h-10.5 w-10.5 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface2 text-lg">
           {savings ? "🐷" : cat?.icon || "🏷️"}
         </span>
         <span className="min-w-0 flex-1">
@@ -54,7 +54,7 @@ export function TransactionItem({
           ) : null}
         </span>
         <span
-          className={`shrink-0 font-display text-[14px] font-semibold ${
+          className={`max-w-[46%] min-w-0 shrink-0 text-right font-display text-[clamp(11px,3.6vw,14px)] font-semibold tabular-nums [overflow-wrap:anywhere] ${
             savings ? "text-accent-ink" : isIncome ? "text-income" : "text-ink"
           }`}
         >

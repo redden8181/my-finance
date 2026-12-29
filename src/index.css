@@ -441,3 +441,105 @@ html[data-wallet-overlay-active] #root { touch-action: none; overscroll-behavior
                    linear-gradient(180deg,color-mix(in srgb,var(--surface) 98%,var(--accent)),var(--surface) 65%);
 }
 .wallet-silk-compact [aria-label="Закрыть"] > span { background:color-mix(in srgb,var(--accent) 42%,var(--line)); }
+
+/* Silk cards: the same folded material is visible on each surface, not just
+   the balance. A neutral foreground keeps amounts readable and status colours
+   meaningful. All texture is static except for the original balance hero. */
+.wallet-silk-tile,
+.wallet-silk-payment,
+.wallet-silk-day-header,
+.wallet-silk-loan-header {
+  --silk-card-veil: 76%;
+  --silk-card-tint: var(--accent);
+  --silk-card-texture: .68;
+  position: relative;
+  isolation: isolate;
+}
+.wallet-silk-tile::before,
+.wallet-silk-payment::before,
+.wallet-silk-day-header::before,
+.wallet-silk-loan-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: url("./assets/silk-material.webp") right 48% / 100% auto no-repeat;
+  filter: hue-rotate(var(--silk-hue-shift, 0deg)) saturate(var(--silk-saturation, 1));
+  opacity: var(--silk-card-texture);
+  -webkit-mask-image: linear-gradient(90deg, transparent 3%, #000 96%);
+  mask-image: linear-gradient(90deg, transparent 3%, #000 96%);
+}
+.wallet-silk-tile::after,
+.wallet-silk-payment::after,
+.wallet-silk-day-header::after,
+.wallet-silk-loan-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(105deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 93%, var(--silk-card-tint)) 27%, color-mix(in srgb, var(--surface) var(--silk-card-veil), transparent) 100%);
+}
+.wallet-silk-tile {
+  --silk-card-veil: 57%;
+  --silk-card-texture: .86;
+  border-color: color-mix(in srgb,var(--accent) 23%,var(--line));
+  box-shadow: inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 5px 13px -10px var(--accent);
+}
+.wallet-silk-tile[data-overview-tile="incoming"] { --silk-card-tint: var(--income); --silk-card-veil: 76%; }
+.wallet-silk-tile[data-overview-tile="outgoing"] { --silk-card-tint: var(--expense); --silk-card-veil: 76%; }
+.wallet-silk-tile[data-overview-tile="neutral"] { --silk-card-texture: .42; --silk-card-veil: 90%; }
+.wallet-silk-tile-icon { opacity: .20; }
+.wallet-silk-tile .text-muted { color: color-mix(in srgb,var(--ink) 72%,var(--muted)); }
+.wallet-silk-payment {
+  --silk-card-veil: 79%;
+  border-color: color-mix(in srgb,var(--accent) 17%,var(--line));
+  box-shadow: inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent),0 6px 16px -13px var(--accent);
+}
+.wallet-silk-payment[data-payment-tone="regular"],
+.wallet-silk-payment[data-payment-tone="credit"] { --silk-card-veil: 67%; }
+.wallet-silk-payment[data-payment-tone="credit"] { --silk-card-tint: #759be0; }
+.wallet-silk-payment[data-payment-tone="goal"] { --silk-card-tint: var(--income); }
+.wallet-silk-payment[data-payment-urgency="due"] { border-color: color-mix(in srgb,var(--expense) 40%,var(--line)); }
+.wallet-silk-payment-icon,
+.wallet-silk-transaction-icon {
+  background-image: linear-gradient(145deg,color-mix(in srgb,var(--surface) 78%,var(--accent)),var(--surface2));
+  box-shadow: inset 0 1px 0 color-mix(in srgb,#fff 42%,transparent);
+}
+.wallet-silk-deadline {
+  background-color: color-mix(in srgb,var(--surface) 86%,transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wallet-silk-track { background-color: color-mix(in srgb,var(--accent) 17%,var(--surface2)); }
+.wallet-silk-day {
+  border-color: color-mix(in srgb,var(--accent) 17%,var(--line));
+}
+.wallet-silk-day-header {
+  --silk-card-veil: 63%;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.wallet-silk-day-rows { background: color-mix(in srgb,var(--surface) 97%,var(--accent)); }
+.wallet-silk-history-home .wallet-silk-day { box-shadow: none; }
+.wallet-silk-history-home .wallet-silk-day-header { --silk-card-veil: 83%; --silk-card-texture: .50; }
+.wallet-silk-history-home .wallet-silk-day-rows { background: color-mix(in srgb,var(--surface) 70%,var(--bg)); }
+.wallet-silk-history-link { background: linear-gradient(110deg,var(--surface),color-mix(in srgb,var(--accent) 10%,var(--surface))); }
+.wallet-silk-loan { border-color: color-mix(in srgb,var(--accent) 25%,var(--line)); }
+.wallet-silk-loan-header { --silk-card-veil: 66%; --silk-card-texture: .86; }
+.wallet-silk-next-payment { box-shadow: inset 0 0 0 1px var(--line); }
+.wallet-silk-installment { border: 1px solid var(--line); }
+:root.dark .wallet-silk-tile,
+:root.dark .wallet-silk-payment,
+:root.dark .wallet-silk-day-header,
+:root.dark .wallet-silk-loan-header { --silk-card-veil: 56%; }
+:root.dark .wallet-silk-tile::before,
+:root.dark .wallet-silk-payment::before,
+:root.dark .wallet-silk-day-header::before,
+:root.dark .wallet-silk-loan-header::before { filter: hue-rotate(var(--silk-hue-shift, 0deg)) saturate(var(--silk-saturation, 1)) brightness(.72); }
+:root.dark .wallet-silk-tile,
+:root.dark .wallet-silk-payment { box-shadow: inset 0 1px 0 rgba(255,255,255,.07),0 6px 16px -12px #000; }
+:root.dark .wallet-silk-payment-icon,
+:root.dark .wallet-silk-transaction-icon { box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }

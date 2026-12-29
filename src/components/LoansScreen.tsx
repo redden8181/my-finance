@@ -53,18 +53,18 @@ function LoanCard({
   const category = getCategoryById(loan.categoryId);
 
   return (
-    <article className="wallet-silk-card overflow-hidden rounded-[26px] border border-line bg-surface">
+    <article className="wallet-silk-card wallet-silk-loan overflow-hidden rounded-[26px] border border-line bg-surface">
       <button
         type="button"
         aria-expanded={expanded}
         aria-label={`График: ${loan.title}`}
         onClick={() => setExpanded(!expanded)}
-        className="press flex min-h-16 w-full items-center gap-3 px-4 py-3.5 text-left"
+        className="wallet-silk-loan-header press relative isolate flex min-h-16 w-full items-center gap-3 px-4 py-3.5 text-left"
       >
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[17px] text-xl ${loan.closedAt ? "bg-surface2 text-muted" : "bg-accent-soft text-accent-ink"}`}>
           {category?.icon || <CreditCard size={20} aria-hidden="true" />}
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="relative min-w-0 flex-1">
           <span className="block truncate text-[15px] font-bold">{loan.title}</span>
           <span className="mt-0.5 block text-xs text-muted">
             {loan.closedAt ? `Закрыт · ${formatDateFull(loan.closedAt)}` : `График платежей · отмечено ${paidCount} из ${schedule.length}`}
@@ -75,8 +75,11 @@ function LoanCard({
 
       {!loan.closedAt && (
         <div className="space-y-2.5 px-4 pb-4">
+          <div className="wallet-silk-loan-progress h-1.5 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-label="Оплачено взносов" aria-valuenow={paidCount} aria-valuemax={schedule.length || 1}>
+            <div className="h-full rounded-full bg-accent" style={{width: `${schedule.length ? paidCount / schedule.length * 100 : 0}%`}} />
+          </div>
           {next ? (
-            <div className={`rounded-[19px] px-3.5 py-3 ${next.dueDate < today ? "bg-expense-soft" : "bg-accent-soft"}`}>
+            <div className={`wallet-silk-next-payment rounded-[19px] px-3.5 py-3 ${next.dueDate < today ? "bg-expense-soft" : "bg-accent-soft"}`}>
               <p className={`flex items-center gap-1.5 text-xs font-bold ${next.dueDate < today ? "text-expense" : "text-accent-ink"}`}>
                 <CalendarDays size={14} aria-hidden="true" /> {next.dueDate < today ? "Просроченный взнос" : "Следующий платёж"}
               </p>
@@ -109,7 +112,7 @@ function LoanCard({
             </button>
           </div>)}
           {schedule.slice(0, limit).map((item) => (
-            <div key={item.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[17px] bg-surface2/45 px-3 py-2.5">
+            <div key={item.id} className="wallet-silk-installment flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[17px] bg-surface2/45 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold">{dueLabel(item.dueDate)}</p>
                 <p className="mt-0.5 text-xs tabular-nums text-muted">По графику {formatMoney(item.amount)}</p>

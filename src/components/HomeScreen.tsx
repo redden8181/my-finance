@@ -49,9 +49,9 @@ function OverviewTile({ label, amount, kind, onClick, wide = false, emptyLabel, 
   return (
     <button type="button" aria-label={kind === "neutral" ? "Нет долгов" : label} onClick={onClick}
       data-overview-tile={kind} data-active={active}
-      className={`wallet-silk-card press relative isolate flex min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-[18px] border border-line bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
+      className={`wallet-silk-card wallet-silk-tile press relative isolate flex min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-[18px] border border-line bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
       style={{ backgroundImage: background }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-[96%] aspect-square opacity-[0.12]" style={{ color }}>
+      <span aria-hidden="true" className="wallet-silk-tile-icon pointer-events-none absolute -right-2 -top-2 h-[96%] aspect-square opacity-[0.12]" style={{ color }}>
         {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : kind === "savings" ? <PiggyBank className="h-full w-full" strokeWidth={1.6}/> : kind === "credit" ? <Landmark className="h-full w-full" strokeWidth={1.6}/> : <>
           <HandCoins aria-hidden="true" className="absolute -bottom-1 right-0 h-[88%] w-[88%]" strokeWidth={1.6}>
             <g fill="currentColor" stroke="none" fontSize="4.3" fontWeight="700" fontFamily="system-ui, sans-serif" textAnchor="middle">
@@ -241,7 +241,7 @@ export function HomeScreen({
       </section>
       </div>
 
-      <section id="future-expenses-list" className="animate-rise" style={{ animationDelay: delay() }}>
+      <section id="future-expenses-list" className="wallet-silk-feed animate-rise" style={{ animationDelay: delay() }}>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
           <h2 className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.12em] text-muted uppercase">
             <Target size={13} /> Ближайшие платежи
@@ -261,7 +261,7 @@ export function HomeScreen({
       </section>
 
       {/* ---- История ---- */}
-      <section aria-label="История на главной" className="animate-rise [&>div>div>div.bg-surface]:border-line/60 [&>div>div>div.bg-surface]:bg-surface/45 [&>div>div>div.bg-surface]:divide-line/65 [&>div>div>div.bg-surface>button>span:first-child]:border-line/60 [&>div>div>div.bg-surface>button>span:first-child]:bg-surface2/50 [&>div>div>div.bg-surface>button>span:first-child]:saturate-75" style={{ animationDelay: delay() }}>
+      <section aria-label="История на главной" className="wallet-silk-history-home animate-rise" style={{ animationDelay: delay() }}>
         <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-semibold tracking-[0.18em] text-muted uppercase">
           <History size={13} />
           История за 7 дней
@@ -285,7 +285,7 @@ export function HomeScreen({
           <TransactionDayGroups groups={grouped} onEdit={onEdit} relative compact />
         )}
         <button type="button" onClick={onOpenHistory}
-          className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line/60 bg-surface/35 px-4 text-sm font-semibold text-muted">
+          className="wallet-silk-history-link press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line/60 bg-surface/35 px-4 text-sm font-semibold text-muted">
           Посмотреть всю историю
           <ChevronRight size={17} aria-hidden="true" />
         </button>

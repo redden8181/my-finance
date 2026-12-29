@@ -18,6 +18,7 @@ import { useAppStore } from "../store/StoreContext";
 import { isSpecialCategoryId } from "../store/useStore";
 import { takeLastGrapheme } from "../utils/format";
 import type { TransactionType } from "../types";
+import { AccentPicker } from "./AccentPicker";
 import { AdjustBalanceSheet } from "./AdjustBalanceSheet";
 
 const APP_VERSION = "2.3.1";
@@ -28,7 +29,7 @@ const BUILD_TIME =
 
 const HOLD_MS = 2500;
 
-export function SettingsScreen({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
+export function SettingsScreen({ onClose, embedded = false, accent, onAccentChange }: { onClose: () => void; embedded?: boolean; accent: string | null; onAccentChange: (color: string|null) => void }) {
   const {
     settings,
     setTheme,
@@ -180,6 +181,7 @@ export function SettingsScreen({ onClose, embedded = false }: { onClose: () => v
               Тёмная
             </button>
           </div>
+          <AccentPicker key={settings.theme} color={accent} defaultColor={settings.theme === "dark" ? "#d3ff4d" : "#a8d900"} onChange={onAccentChange} />
         </section>
 
         {/* categories */}

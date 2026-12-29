@@ -11,7 +11,7 @@ import { TransactionDayGroups } from "./TransactionDayGroups";
 export type AnalyticsMode = "all" | "expense" | "income";
 
 const PALETTE = [
-  "#d3ff4d", "#7bd5f5", "#ff9e7a", "#c9a7ff", "#ffd166",
+  "var(--chart-accent, #d3ff4d)", "#7bd5f5", "#ff9e7a", "#c9a7ff", "#ffd166",
   "#6ee7b7", "#f0abfc", "#93c5fd", "#fca5a5", "#bef264",
 ];
 

@@ -18,6 +18,34 @@ export function parseLoanAmount(text: string): number | null {
   return /^\d+(?:\.\d{0,2})?$/.test(cleaned) ? money(Number(cleaned)) : null;
 }
 
+export const MAX_GENERATED_INSTALLMENTS = 600;
+
+/** Equal monthly amounts with a smaller final remainder. The original day is
+ * retained through short months. Amounts are calculated in whole kopecks. */
+export function generateMonthlyLoanSchedule(firstDate: string, monthlyAmount: number, totalAmount: number): LoanScheduleInput[] | null {
+  const first = loanDate(firstDate);
+  const monthly = money(monthlyAmount);
+  const total = money(totalAmount);
+  if (!first || monthly === null || total === null) return null;
+  const monthlyCents = Math.round(monthly * 100);
+  const totalCents = Math.round(total * 100);
+  const count = Math.ceil(totalCents / monthlyCents);
+  if (count < 1 || count > MAX_GENERATED_INSTALLMENTS) return null;
+  const anchor = first.getDate();
+  const result: LoanScheduleInput[] = [];
+  let remaining = totalCents;
+  for (let i = 0; i < count; i++) {
+    const month = new Date(first.getFullYear(), first.getMonth() + i, 1, 12);
+    const last = new Date(month.getFullYear(), month.getMonth() + 1, 0, 12).getDate();
+    const due = toISODate(new Date(month.getFullYear(), month.getMonth(), Math.min(anchor, last), 12));
+    if (!loanDate(due)) return null;
+    const cents = Math.min(monthlyCents, remaining);
+    result.push({ dueDate: due, amount: cents / 100 });
+    remaining -= cents;
+  }
+  return remaining === 0 ? result : null;
+}
+
 const sortRows = <T extends LoanScheduleInput>(rows: T[]): T[] =>
   [...rows].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 

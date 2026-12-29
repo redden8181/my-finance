@@ -123,3 +123,22 @@ test("date correction follows linked expense; unrelated transactions cannot chan
   const changed = updateTransactionWithLoanPayment(unrelated, "other", { amount: 500 });
   assert.equal(changed.loans, unrelated.loans);
 });
+
+test("generator uses the original 31st through February, with exact partial final payment", async () => {
+  const {generateMonthlyLoanSchedule}=await import("../src/store/loans.ts");
+  const rows=generateMonthlyLoanSchedule("2027-01-31",30000,100000);
+  assert.deepEqual(rows,[{dueDate:"2027-01-31",amount:30000},{dueDate:"2027-02-28",amount:30000},{dueDate:"2027-03-31",amount:30000},{dueDate:"2027-04-30",amount:10000}]);
+});
+test("generator handles leap days, year boundaries, tiny remainders and a single payment", async()=>{
+  const {generateMonthlyLoanSchedule}=await import("../src/store/loans.ts");
+  assert.deepEqual(generateMonthlyLoanSchedule("2028-01-31",10.01,30.04),[{dueDate:"2028-01-31",amount:10.01},{dueDate:"2028-02-29",amount:10.01},{dueDate:"2028-03-31",amount:10.01},{dueDate:"2028-04-30",amount:.01}]);
+  assert.deepEqual(generateMonthlyLoanSchedule("2026-12-29",100,200),[{dueDate:"2026-12-29",amount:100},{dueDate:"2027-01-29",amount:100}]);
+  assert.deepEqual(generateMonthlyLoanSchedule("2027-02-28",100,50),[{dueDate:"2027-02-28",amount:50}]);
+});
+test("generator rejects invalid dates, zero amounts and unreasonably large schedules", async()=>{
+  const {generateMonthlyLoanSchedule}=await import("../src/store/loans.ts");
+  assert.equal(generateMonthlyLoanSchedule("2027-02-31",10,50),null);
+  assert.equal(generateMonthlyLoanSchedule("2027-01-31",0,50),null);
+  assert.equal(generateMonthlyLoanSchedule("2027-01-31",10,-50),null);
+  assert.equal(generateMonthlyLoanSchedule("2027-01-31",1,601),null);
+});

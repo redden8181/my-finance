@@ -202,6 +202,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   max-height: calc(var(--wallet-visible-height, 100dvh) * 0.88);
 }
 
+/* Full-screen forms are regular screen transitions, not bottom sheets.
+   Paint their initial keypad and scrim immediately as well. */
+.wallet-fullscreen .animate-pop,
+.wallet-fullscreen .animate-fade {
+  animation: none;
+}
+
 .wallet-fullscreen .wallet-pad-key {
   height: clamp(2.5rem, calc(var(--wallet-visible-height, 100dvh) * 0.095), 3.5rem);
 }

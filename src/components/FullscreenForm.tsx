@@ -28,7 +28,7 @@ export function FullscreenForm({ children, label, onHome }: { children: ReactNod
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] animate-sheet touch-pan-y overflow-hidden overscroll-contain bg-bg"
+        className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] touch-pan-y overflow-hidden overscroll-contain bg-bg"
       >
         <div className="flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain">{children}</div>
         <EdgeActionButton home={false} inForm onActivate={() => { (document.activeElement as HTMLElement | null)?.blur(); onHome(); }} />

@@ -201,6 +201,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   max-height: 88vh;
   max-height: calc(var(--wallet-visible-height, 100dvh) * 0.88);
 }
+.wallet-compact-overlay .wallet-sheet-panel {
+  max-height: calc((100dvh - var(--wallet-compact-keyboard-inset, 0px)) * 0.88);
+}
+
 
 /* Full-screen forms are regular screen transitions, not bottom sheets.
    Paint their initial keypad and scrim immediately as well. */

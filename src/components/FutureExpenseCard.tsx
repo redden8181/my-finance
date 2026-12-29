@@ -67,7 +67,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
     <>
       <button
         onClick={() => { setOpen(true); setConfirmDelete(false); setConfirmReturn(false); setActualText(String(item.amount).replace(".", ",")); }}
-        className="press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
+        className="wallet-silk-card press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
         data-payment-tone={highlightLoan ? "credit" : undefined}
         style={{ animationDelay: `${Math.min(index, 6) * 55}ms`, backgroundImage: loanBackground }}
       >

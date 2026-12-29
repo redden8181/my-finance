@@ -1,3 +1,4 @@
+import { SilkPanel } from "./SilkPanel";
 import { useRef, useState } from "react";
 import {
   Archive,
@@ -52,7 +53,7 @@ function LoanCard({
   const category = getCategoryById(loan.categoryId);
 
   return (
-    <article className="overflow-hidden rounded-[26px] border border-line bg-surface">
+    <article className="wallet-silk-card overflow-hidden rounded-[26px] border border-line bg-surface">
       <button
         type="button"
         aria-expanded={expanded}
@@ -230,9 +231,17 @@ export function LoansScreen() {
   const activeLoan = action && "loanId" in action ? loans.find((loan) => loan.id === action.loanId) : undefined;
   const installment = action && "installmentId" in action ? activeLoan?.schedule.find((item) => item.id === action.installmentId) : undefined;
   const dismiss = () => setAction(null);
+  const nearest = open.length ? nextLoanInstallment(open[0].loan) : undefined;
 
   return (
     <section aria-label="Кредиты" className="space-y-4">
+      <SilkPanel label="Сводка кредитов" contentClassName="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3 p-4">
+        <div className="min-w-0"><p className="text-xs font-medium text-muted">Ближайший взнос</p>
+          <p className="mt-2 font-display text-[20px] font-bold [overflow-wrap:anywhere]">{nearest ? formatMoney(nearest.amount) : "Нет взносов"}</p>
+          {nearest && <p className="mt-2 text-xs text-muted">{dueLabel(nearest.dueDate)}</p>}
+        </div>
+        <div className="border-l border-line pl-3"><p className="text-xs font-medium text-muted">Активные кредиты</p><p className="mt-2 font-display text-[20px] font-bold">{open.length}</p></div>
+      </SilkPanel>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setAction({ kind: "new", pdf: false })} className={loanPrimary}>
           <Plus size={17} aria-hidden="true" /> Новый кредит

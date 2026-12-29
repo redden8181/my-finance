@@ -1,3 +1,4 @@
+import { SilkPanel } from "./SilkPanel";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -59,16 +60,7 @@ export function ReportsScreen() {
   return (
     <div className="space-y-5">
       {/* live report */}
-      <section className="glow-card animate-rise relative overflow-hidden rounded-[26px] border border-line bg-surface p-5" style={{ animationDelay: "120ms" }}>
-        <div
-          className="pointer-events-none absolute inset-0"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(115% 90% at 100% 0%, var(--orb-1) 0%, transparent 58%)",
-            opacity: 0.65,
-          }}
-        />
+      <SilkPanel label="Текущий отчёт за месяц" contentClassName="p-5">
         <div className="relative flex items-center justify-between">
           <h2 className="font-display text-[14px] font-semibold tracking-[0.1em] uppercase">
             {MONTH_NAMES[now.getMonth()]} {now.getFullYear()}
@@ -192,7 +184,7 @@ export function ReportsScreen() {
             </button>
           )}
         </div>
-      </section>
+      </SilkPanel>
 
       {/* history */}
       <section className="animate-rise" style={{ animationDelay: "200ms" }}>
@@ -215,7 +207,7 @@ export function ReportsScreen() {
               <button
                 key={r.id}
                 onClick={() => setDetail(r)}
-                className="press flex w-full items-center gap-3 rounded-[22px] border border-line bg-surface p-4 text-left"
+                className="wallet-silk-card press flex w-full items-center gap-3 rounded-[22px] border border-line bg-surface p-4 text-left"
               >
                 <span
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${

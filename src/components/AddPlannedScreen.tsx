@@ -127,7 +127,7 @@ export function AddPlannedScreen({ onClose, onHome, initial, defaultKind="once" 
       </header>
 
       {/* сумма */}
-      <div className="relative z-20 shrink-0 px-5 pt-4 pb-2 text-center">
+      <div className="wallet-silk-form-amount relative z-20 shrink-0 px-5 pt-4 pb-2 text-center">
         <button onClick={() => setPadVisible(true)} className="mx-auto block max-w-full" aria-label="Показать клавиатуру">
           <p
             className={`min-h-13 font-display text-[40px] leading-none font-semibold break-all tracking-tight ${

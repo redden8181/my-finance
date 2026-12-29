@@ -359,3 +359,85 @@ html[data-wallet-overlay-active] #root { touch-action: none; overscroll-behavior
 @media (prefers-reduced-motion: reduce) {
   .wallet-silk-backdrop { animation: none; transform: none; }
 }
+
+/* Silk design system: secondary summaries share the material, while content
+   surfaces remain quiet, readable, and accessible in both color modes. */
+.wallet-silk-detail {
+  --surface: #32294f;
+  --surface2: #423664;
+  --accent: color-mix(in srgb, var(--chosen-accent) 33%, #ffffff);
+  --accent-ink: #f2eaff;
+  --accent-soft: rgba(255,255,255,.13);
+  --on-accent: #1b142c;
+  --income-soft: rgba(162,245,207,.15);
+  --expense-soft: rgba(255,191,196,.15);
+}
+.wallet-silk-backdrop-static { animation: none; transform: scale(1.02); opacity: .94; }
+.wallet-silk-detail .wallet-silk-scrim {
+  background: linear-gradient(110deg,rgba(13,10,31,.38),rgba(21,13,35,.30) 62%,rgba(17,11,30,.46));
+}
+.wallet-silk-card {
+  background-color: var(--surface);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 47%, transparent),
+    0 8px 20px -17px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+:root.dark .wallet-silk-card {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05),0 8px 24px -19px rgba(0,0,0,.7);
+}
+.wallet-silk-section-title { color: var(--ink); }
+.wallet-silk-segment {
+  background-image: linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 72%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent);
+}
+:root.dark .wallet-silk-segment { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+
+/* Forms have an opaque viewport like before: styling is not a new scrolling
+   container and does not change the body lock or keyboard calculations. */
+.wallet-silk-form-scroll {
+  background-image: radial-gradient(ellipse at 90% 0%, var(--orb-1), transparent 49%),
+                    radial-gradient(ellipse at 4% 72%, var(--orb-2), transparent 56%);
+  background-repeat:no-repeat;
+}
+.wallet-silk-form-scroll > header:first-child {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  color:#fff;
+  background:#312859;
+  border-radius:0 0 22px 22px;
+  margin-bottom:8px;
+  box-shadow:0 10px 24px -19px rgba(58,38,100,.42);
+}
+.wallet-silk-form-scroll > header:first-child::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:url("./assets/silk-material.webp") center 48% / cover no-repeat;
+  filter:hue-rotate(var(--silk-hue-shift,0deg)) saturate(var(--silk-saturation,1)) brightness(.68);
+}
+.wallet-silk-form-scroll > header:first-child h1 { color:#fff; font-weight:650; }
+.wallet-silk-form-amount {
+  margin-inline:20px;
+  margin-block:8px 4px;
+  padding-inline:12px;
+  border-radius:22px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 9%,var(--surface)),var(--surface) 72%);
+  box-shadow:inset 0 0 0 1px var(--line),0 10px 22px -21px var(--accent);
+}
+.wallet-silk-form-amount button { width:100%; }
+.wallet-silk-form-amount p.font-display { font-size:clamp(28px,9vw,40px); overflow-wrap:anywhere; }
+.wallet-fullscreen .wallet-pad-key:not([aria-label="Стереть"]) {
+  box-shadow: inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent),0 3px 8px -6px var(--accent);
+}
+.wallet-fullscreen .pad-panel {
+  background-image:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 65%);
+}
+:root.dark .wallet-fullscreen .wallet-pad-key:not([aria-label="Стереть"]) { box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+/* Compact sheets deliberately keep their original positioning and safe-area
+   padding. Only the handle and surface material are restyled. */
+.wallet-silk-compact {
+  background-image:radial-gradient(ellipse at 100% 0%,var(--orb-1),transparent 44%),
+                   linear-gradient(180deg,color-mix(in srgb,var(--surface) 98%,var(--accent)),var(--surface) 65%);
+}
+.wallet-silk-compact [aria-label="Закрыть"] > span { background:color-mix(in srgb,var(--accent) 42%,var(--line)); }

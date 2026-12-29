@@ -29,7 +29,7 @@ export function TransactionDayGroups({ groups, onEdit, relative = false, compact
                 </p>
               )}
             </div>
-            <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
+            <div className="wallet-silk-card divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
               {transactions.map((tx) => <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} compact={compact} />)}
             </div>
           </div>

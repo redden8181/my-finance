@@ -1,3 +1,4 @@
+import { SilkPanel } from "./SilkPanel";
 import { useRef, useState } from "react";
 import {
   ArrowUpDown,
@@ -154,9 +155,7 @@ export function SettingsScreen({ onClose, embedded = false, accent, onAccentChan
 
         {/* theme */}
         <section className="animate-rise">
-          <h2 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
-            Внешний вид
-          </h2>
+          <SilkPanel label="Внешний вид" className="mb-3" contentClassName="p-4"><h2 className="font-display text-[17px] font-semibold">Внешний вид</h2><p className="mt-2 text-xs text-muted">Шёлковая тема · {settings.theme === "dark" ? "тёмная" : "светлая"}</p></SilkPanel>
           <div className="relative grid grid-cols-2 rounded-full border border-line bg-surface p-1">
             <span
               className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300"
@@ -213,7 +212,7 @@ export function SettingsScreen({ onClose, embedded = false, accent, onAccentChan
                   <p className="mb-1.5 px-1 text-[11px] font-bold tracking-[0.16em] text-muted uppercase">
                     {type === "expense" ? "Расходы" : "Доходы"}
                   </p>
-                  <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-3.5">
+                  <div className="wallet-silk-card divide-y divide-line rounded-[22px] border border-line bg-surface px-3.5">
                     {group.map((c, pos) => (
                       <div key={c.id} className="flex items-center gap-3 py-2.5">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface2 text-base">
@@ -364,7 +363,7 @@ export function SettingsScreen({ onClose, embedded = false, accent, onAccentChan
           <h2 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
             Данные
           </h2>
-          <div className="divide-y divide-line rounded-[22px] border border-line bg-surface">
+          <div className="wallet-silk-card divide-y divide-line rounded-[22px] border border-line bg-surface">
             <button
               onClick={() => setAdjustOpen(true)}
               className="press flex w-full items-center gap-3 px-4 py-3.5 text-left"

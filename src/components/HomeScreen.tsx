@@ -49,7 +49,7 @@ function OverviewTile({ label, amount, kind, onClick, wide = false, emptyLabel, 
   return (
     <button type="button" aria-label={kind === "neutral" ? "Нет долгов" : label} onClick={onClick}
       data-overview-tile={kind} data-active={active}
-      className={`press relative isolate flex min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-[18px] border border-line bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
+      className={`wallet-silk-card press relative isolate flex min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-[18px] border border-line bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
       style={{ backgroundImage: background }}>
       <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-[96%] aspect-square opacity-[0.12]" style={{ color }}>
         {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : kind === "savings" ? <PiggyBank className="h-full w-full" strokeWidth={1.6}/> : kind === "credit" ? <Landmark className="h-full w-full" strokeWidth={1.6}/> : <>

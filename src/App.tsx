@@ -137,7 +137,7 @@ function AppShell() {
       </header>
 
       <main
-        id="wallet-content"
+        id="wallet-content" data-wallet-screen={tab}
         className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
       >
         {tab === "home" && (
@@ -155,7 +155,7 @@ function AppShell() {
         )}
         {tab === "plans" && <PlansScreen onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
         {tab === "savings" && <SavingsScreen onAddGoal={openNewGoal} onEditPlanned={openEditPlan} />}
-        {tab === "credits" && <div className="space-y-4"><h1 className="font-display text-[25px] font-bold tracking-tight">Кредиты</h1><LoansScreen /></div>}
+        {tab === "credits" && <div className="space-y-4"><h1 className="wallet-silk-section-title font-display text-[25px] font-bold tracking-tight">Кредиты</h1><LoansScreen /></div>}
         {tab === "analytics" && (
           <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} initialMode={analyticsMode} />
         )}

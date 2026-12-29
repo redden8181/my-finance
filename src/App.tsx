@@ -11,7 +11,7 @@ import { LoansScreen } from "./components/LoansScreen";
 import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { accentTokens, readAccent, saveAccent } from "./utils/accent";
+import { silkAccentTokens, readAccent, saveAccent } from "./utils/accent";
 import { EdgeActionButton, EdgeActionPositionProvider } from "./components/EdgeActionButton";
 
 type WalletScreen = "home" | "plans" | "savings" | "credits" | "debts" | "analytics" | "settings";
@@ -34,7 +34,7 @@ function AppShell() {
     const dark = settings.theme === "dark";
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.classList.toggle("light", !dark);
-    const tokens = accentTokens(accent,dark);
+    const tokens = silkAccentTokens(accent,dark);
     for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
     document.getElementById("meta-theme-color")?.setAttribute("content",tokens["--bg"]);
     document.body.style.backgroundColor = tokens["--bg"];
@@ -109,14 +109,14 @@ function AppShell() {
           <button type="button" aria-label="Кошелёк: на главную"
             onClick={() => { if (tab === "home") window.scrollTo(0, 0); else openTab("home"); }}
             className="press flex items-center gap-2.5 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-accent">
-            <span className="glow-accent flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-on-accent">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
                 <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
                 <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
               </svg>
             </span>
-            <span className="font-display text-[13px] font-semibold tracking-[0.28em] uppercase">
+            <span className="text-[22px] font-bold tracking-tight">
               Кошелёк
             </span>
           </button>

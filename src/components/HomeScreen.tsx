@@ -8,7 +8,6 @@ import {
   History,
   Landmark,
   PiggyBank,
-  Package,
   Plus,
   Target,
   TrendingDown,
@@ -145,67 +144,59 @@ export function HomeScreen({
 
   return (
     <div className="space-y-4">
-      {/* ---- Баланс ---- */}
+      {/* The original procedural silk material is the visual signature of this theme. */}
       <section
-        className="glow-card animate-rise relative overflow-hidden rounded-[26px] border border-line bg-surface"
+        data-wallet-silk-hero
+        className="wallet-silk-hero animate-rise relative isolate overflow-hidden rounded-[26px] border"
         style={{ animationDelay: delay() }}
       >
-        {/* Свечение: радиальный градиент из верхнего правого угла.
-            Без размытых кругов — у градиента нет краёв и обрезки углов. */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(115% 90% at 100% 0%, color-mix(in srgb, var(--accent) 23%, transparent) 0%, var(--orb-1) 22%, transparent 66%)",
-            opacity: 1,
-          }}
-        />
+        <div className="wallet-silk-backdrop pointer-events-none absolute" aria-hidden="true" />
+        <div className="wallet-silk-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
         <div className="relative p-5 pb-0">
           <button type="button" aria-label="Общая аналитика" onClick={() => onOpenAnalytics("all")}
             className="press block w-full text-left">
             <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+              <span className="h-1.5 w-1.5 rounded-full bg-white/80" />
               <span className="flex-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Общий баланс</span>
               <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
             </span>
-            <span className="mt-2 block font-display text-[38px] leading-none font-bold tracking-tight">{formatMoney(balance)}</span>
+            <span className="wallet-silk-balance mt-2 block font-display leading-none font-bold tracking-tight [overflow-wrap:anywhere]">{formatMoney(balance)}</span>
           </button>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="press min-w-0 rounded-2xl bg-income-soft px-3.5 py-3 text-left">
+            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2.5 text-left">
               <span className="flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-income/20">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-income/15">
                   <TrendingUp size={15} className="text-income" strokeWidth={2.6} />
                 </span>
                 <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
                   Доходы
                 </span>
               </span>
-              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-income tabular-nums [overflow-wrap:anywhere]">
+              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.income)}
               </span>
             </button>
-            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="press min-w-0 rounded-2xl bg-expense-soft px-3.5 py-3 text-left">
+            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2.5 text-left">
               <span className="flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-expense/20">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-expense/15">
                   <TrendingDown size={15} className="text-expense" strokeWidth={2.6} />
                 </span>
                 <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
                   Расходы
                 </span>
               </span>
-              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-expense tabular-nums [overflow-wrap:anywhere]">
+              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.expense)}
               </span>
             </button>
           </div>
         </div>
 
-        <button type="button" aria-label="Итоги месяца в аналитике" onClick={() => onOpenAnalytics("all")} className="press relative mt-4 block w-full space-y-2.5 border-t border-line px-5 py-4 text-left text-sm">
-          <span className="flex items-center justify-between">
-            <span className="font-medium text-muted">Итого за месяц</span>
+        <button type="button" aria-label="Итоги месяца в аналитике" onClick={() => onOpenAnalytics("all")} className="press relative mt-3 grid w-full grid-cols-2 gap-x-3 gap-y-2 border-t border-line px-5 py-3 text-left text-sm">
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] font-medium leading-tight text-muted">Итого за месяц</span>
             <span
-              className={`flex items-center gap-1 font-bold tabular-nums ${
+              className={`flex flex-wrap items-center gap-1 font-bold tabular-nums text-[13px] [overflow-wrap:anywhere] ${
                 monthStats.net > 0
                   ? "text-income"
                   : monthStats.net < 0
@@ -222,16 +213,15 @@ export function HomeScreen({
               {formatMoney(monthStats.net, true)}
             </span>
           </span>
-          {monthStats.savingsNet !== 0 && <span className="flex items-center justify-between">
+          {monthStats.savingsNet !== 0 && <span className="order-last col-span-2 flex items-center justify-between border-t border-line pt-2 text-[12px]">
             <span className="font-medium text-muted">{monthStats.savingsNet>0?"В накопления":"Из накоплений"}</span>
             <span className="font-bold tabular-nums text-accent-ink">{formatMoney(-monthStats.savingsNet,true)}</span>
           </span>}
-          <span className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-medium text-muted">
-              <Package size={14} />
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-[11px] font-medium leading-tight text-muted">
               Остаток за прошлый месяц
             </span>
-            <span className="font-bold tabular-nums">{formatMoney(carryover)}</span>
+            <span className="text-[13px] font-bold tabular-nums [overflow-wrap:anywhere]">{formatMoney(carryover)}</span>
           </span>
         </button>
       </section>

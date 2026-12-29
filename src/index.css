@@ -315,3 +315,47 @@ html[data-wallet-overlay-active] #root { touch-action: none; overscroll-behavior
   right: 0;
   z-index: 45;
 }
+
+/* Original Silk concept — trial only. The art is a single light WebP layer;
+   animation uses a composited transform rather than computing a new image. */
+.wallet-silk-hero {
+  --ink: #fff;
+  --muted: #ede8f8;
+  --line: rgba(255,255,255,.18);
+  --income: #a2f5cf;
+  --expense: #ffbfc4;
+  --accent-ink: #f0deff;
+  color: #fff;
+  background: #312859;
+  border-color: rgba(255,255,255,.18);
+  box-shadow: 0 20px 46px -22px rgba(58,38,100,.42), inset 0 1px 0 rgba(255,255,255,.13);
+}
+.wallet-silk-backdrop {
+  inset: -10%;
+  background: url("./assets/silk-material.webp") center / cover no-repeat;
+  filter: hue-rotate(var(--silk-hue-shift, 0deg)) saturate(var(--silk-saturation, 1)) brightness(var(--silk-brightness, 1));
+  animation: wallet-silk-drift 19s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+.wallet-silk-scrim {
+  background: linear-gradient(110deg,rgba(14,12,35,.28),rgba(22,12,42,.14) 47%,rgba(16,12,30,.27)), linear-gradient(0deg,rgba(14,10,26,.38),transparent 65%);
+}
+.wallet-silk-balance {
+  font-size: clamp(29px, 8.8vw, 40px);
+  text-shadow: 0 2px 12px rgba(0,0,0,.2);
+}
+.wallet-silk-metric {
+  background: rgba(27,20,61,.38);
+  border: 1px solid rgba(255,255,255,.15);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+:root.dark .wallet-silk-hero { box-shadow: 0 20px 42px -24px rgba(0,0,0,.65); }
+@keyframes wallet-silk-drift {
+  from { transform: translate3d(-1.5%,0,0) scale(1.02); }
+  to { transform: translate3d(2%,-1.5%,0) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallet-silk-backdrop { animation: none; transform: none; }
+}

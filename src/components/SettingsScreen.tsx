@@ -181,7 +181,7 @@ export function SettingsScreen({ onClose, embedded = false, accent, onAccentChan
               Тёмная
             </button>
           </div>
-          <AccentPicker key={settings.theme} color={accent} defaultColor={settings.theme === "dark" ? "#d3ff4d" : "#a8d900"} onChange={onAccentChange} />
+          <AccentPicker key={settings.theme} color={accent} defaultColor={settings.theme === "dark" ? "#9a84f4" : "#7158cb"} onChange={onAccentChange} />
         </section>
 
         {/* categories */}

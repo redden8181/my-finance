@@ -156,29 +156,21 @@ export function SettingsScreen({ onClose, embedded = false }: { onClose: () => v
           <h2 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
             Внешний вид
           </h2>
-          <div className="relative grid grid-cols-2 rounded-full border border-line bg-surface p-1">
-            <span
-              className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300"
-              style={{ transform: settings.theme === "dark" ? "translateX(100%)" : "translateX(0)" }}
-            />
-            <button
-              onClick={() => setTheme("light")}
-              className={`relative z-10 flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-bold transition-colors ${
-                settings.theme === "light" ? "text-on-accent" : "text-muted"
-              }`}
-            >
-              <Sun size={15} />
-              Светлая
-            </button>
-            <button
-              onClick={() => setTheme("dark")}
-              className={`relative z-10 flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-bold transition-colors ${
-                settings.theme === "dark" ? "text-on-accent" : "text-muted"
-              }`}
-            >
-              <Moon size={15} />
-              Тёмная
-            </button>
+          <div data-prism-theme-picker>
+            {([{mode: "light", label: "Светлая", detail: "Перламутр", Icon: Sun},
+                {mode: "dark", label: "Тёмная", detail: "Полночь", Icon: Moon}] as const).map(({mode, label, detail, Icon}) => (
+              <button key={mode} type="button" data-prism-theme-option
+                aria-pressed={settings.theme === mode}
+                onClick={() => setTheme(mode)}
+                className="press focus-visible:outline-2 focus-visible:outline-accent">
+                <span aria-hidden className="prism-theme-swatch" data-mode={mode} />
+                <span className="mt-2 flex items-center gap-1.5 px-1 text-[13px] font-bold text-ink">
+                  <Icon size={15} className="text-accent-ink" />{label}
+                  {settings.theme === mode && <span aria-hidden className="ml-auto h-2 w-2 rounded-full bg-accent" />}
+                </span>
+                <span className="block px-1 text-xs text-muted">{detail}</span>
+              </button>
+            ))}
           </div>
         </section>
 

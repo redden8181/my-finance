@@ -11,8 +11,8 @@ import { TransactionDayGroups } from "./TransactionDayGroups";
 export type AnalyticsMode = "all" | "expense" | "income";
 
 const PALETTE = [
-  "#d3ff4d", "#7bd5f5", "#ff9e7a", "#c9a7ff", "#ffd166",
-  "#6ee7b7", "#f0abfc", "#93c5fd", "#fca5a5", "#bef264",
+  "#8a6de0", "#4fa9ce", "#e59472", "#bc8cda", "#d9ad4b",
+  "#51bda3", "#dc80b4", "#8799d8", "#eb8290", "#8ba95c",
 ];
 
 function Donut({ segments }: { segments: { value: number; color: string }[] }) {

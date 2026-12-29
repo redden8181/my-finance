@@ -132,7 +132,7 @@ export function HomeScreen({
     <div className="space-y-4">
       {/* ---- Баланс ---- */}
       <section
-        className="glow-card animate-rise relative overflow-hidden rounded-[26px] border border-line bg-surface"
+        data-prism-balance className="glow-card animate-rise relative overflow-hidden rounded-[26px] border border-line bg-surface"
         style={{ animationDelay: delay() }}
       >
         {/* Свечение: радиальный градиент из верхнего правого угла.
@@ -154,10 +154,10 @@ export function HomeScreen({
               <span className="flex-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Общий баланс</span>
               <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
             </span>
-            <span className="mt-2 block font-display text-[38px] leading-none font-bold tracking-tight">{formatMoney(balance)}</span>
+            <span data-prism-amount className="mt-2 block font-display text-[38px] leading-none font-bold tracking-tight">{formatMoney(balance)}</span>
           </button>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="press min-w-0 rounded-2xl bg-income-soft px-3.5 py-3 text-left">
+            <button type="button" onClick={() => onOpenAnalytics("income")} data-prism-metric aria-label="Аналитика доходов" className="press min-w-0 rounded-2xl bg-income-soft px-3.5 py-3 text-left">
               <span className="flex items-center gap-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-income/20">
                   <TrendingUp size={15} className="text-income" strokeWidth={2.6} />
@@ -170,7 +170,7 @@ export function HomeScreen({
                 {formatMoney(monthStats.income)}
               </span>
             </button>
-            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="press min-w-0 rounded-2xl bg-expense-soft px-3.5 py-3 text-left">
+            <button type="button" onClick={() => onOpenAnalytics("expense")} data-prism-metric aria-label="Аналитика расходов" className="press min-w-0 rounded-2xl bg-expense-soft px-3.5 py-3 text-left">
               <span className="flex items-center gap-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-expense/20">
                   <TrendingDown size={15} className="text-expense" strokeWidth={2.6} />

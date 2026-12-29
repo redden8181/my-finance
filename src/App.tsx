@@ -31,9 +31,9 @@ function AppShell() {
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.classList.toggle("light", !dark);
     const meta = document.getElementById("meta-theme-color");
-    meta?.setAttribute("content", dark ? "#0b0c10" : "#eceee8");
-    document.body.style.backgroundColor = dark ? "#0b0c10" : "#eceee8";
-    document.documentElement.style.backgroundColor = dark ? "#0b0c10" : "#eceee8";
+    meta?.setAttribute("content", dark ? "#111221" : "#f0eff7");
+    document.body.style.backgroundColor = dark ? "#111221" : "#f0eff7";
+    document.documentElement.style.backgroundColor = dark ? "#111221" : "#f0eff7";
   }, [settings.theme]);
 
   useEffect(() => {
@@ -96,7 +96,7 @@ function AppShell() {
           <button type="button" aria-label="Кошелёк: на главную"
             onClick={() => { if (tab === "home") window.scrollTo(0, 0); else openTab("home"); }}
             className="press flex items-center gap-2.5 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-accent">
-            <span className="glow-accent flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-on-accent">
+            <span data-prism-logo className="glow-accent flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-on-accent">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
                 <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />

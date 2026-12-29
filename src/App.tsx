@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Settings, WifiOff } from "lucide-react";
 import { StoreProvider, useAppStore } from "./store/StoreContext";
 import type { Transaction, PlannedExpense } from "./types";
@@ -9,6 +9,7 @@ import { DebtsScreen } from "./components/DebtsScreen";
 import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { accentTokens, readAccent, saveAccent } from "./utils/accent";
 import { EdgeActionButton } from "./components/EdgeActionButton";
 
 type WalletScreen = "home" | "plans" | "debts" | "analytics" | "settings";
@@ -16,6 +17,7 @@ type Overlay = null | "add" | "edit" | "planned";
 
 function AppShell() {
   const { settings, plannedExpenses } = useAppStore();
+  const [accent, setAccent] = useState(readAccent);
   const [tab, setTab] = useState<WalletScreen>("home");
   const [plansView, setPlansView] = useState<"month" | "all">("all");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
@@ -26,15 +28,17 @@ function AppShell() {
   const [online, setOnline] = useState<boolean>(navigator.onLine);
 
   // тема: классы .dark/.light, цвет статус-бара и фон за safe-area
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dark = settings.theme === "dark";
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.classList.toggle("light", !dark);
-    const meta = document.getElementById("meta-theme-color");
-    meta?.setAttribute("content", dark ? "#111221" : "#f0eff7");
-    document.body.style.backgroundColor = dark ? "#111221" : "#f0eff7";
-    document.documentElement.style.backgroundColor = dark ? "#111221" : "#f0eff7";
-  }, [settings.theme]);
+    const tokens = accentTokens(accent, dark);
+    for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
+    document.getElementById("meta-theme-color")?.setAttribute("content", tokens["--bg"]);
+    document.body.style.backgroundColor = tokens["--bg"];
+    document.documentElement.style.backgroundColor = tokens["--bg"];
+  }, [settings.theme, accent]);
+  const changeAccent = (color: string) => { setAccent(color); saveAccent(color); };
 
   useEffect(() => {
     const goOnline = () => setOnline(true);
@@ -143,7 +147,7 @@ function AppShell() {
           <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} initialMode={analyticsMode} />
         )}
         {tab === "debts" && <DebtsScreen embedded onClose={() => openTab("home")} />}
-        {tab === "settings" && <SettingsScreen embedded onClose={() => openTab("home")} />}
+        {tab === "settings" && <SettingsScreen accent={accent} onAccentChange={changeAccent} embedded onClose={() => openTab("home")} />}
       </main>
 
       <EdgeActionButton home={tab === "home"} hidden={overlay !== null}

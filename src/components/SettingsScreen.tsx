@@ -18,6 +18,7 @@ import { useAppStore } from "../store/StoreContext";
 import { isSpecialCategoryId } from "../store/useStore";
 import { takeLastGrapheme } from "../utils/format";
 import type { TransactionType } from "../types";
+import { AccentPicker } from "./AccentPicker";
 import { AdjustBalanceSheet } from "./AdjustBalanceSheet";
 
 const APP_VERSION = "2.3.1";
@@ -28,7 +29,7 @@ const BUILD_TIME =
 
 const HOLD_MS = 2500;
 
-export function SettingsScreen({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
+export function SettingsScreen({ onClose, embedded = false, accent, onAccentChange }: { onClose: () => void; embedded?: boolean; accent: string; onAccentChange: (color: string) => void }) {
   const {
     settings,
     setTheme,
@@ -157,8 +158,8 @@ export function SettingsScreen({ onClose, embedded = false }: { onClose: () => v
             Внешний вид
           </h2>
           <div data-prism-theme-picker>
-            {([{mode: "light", label: "Светлая", detail: "Перламутр", Icon: Sun},
-                {mode: "dark", label: "Тёмная", detail: "Полночь", Icon: Moon}] as const).map(({mode, label, detail, Icon}) => (
+            {([{mode: "light", label: "Светлая", detail: "Дневной режим", Icon: Sun},
+                {mode: "dark", label: "Тёмная", detail: "Ночной режим", Icon: Moon}] as const).map(({mode, label, detail, Icon}) => (
               <button key={mode} type="button" data-prism-theme-option
                 aria-pressed={settings.theme === mode}
                 onClick={() => setTheme(mode)}
@@ -172,6 +173,7 @@ export function SettingsScreen({ onClose, embedded = false }: { onClose: () => v
               </button>
             ))}
           </div>
+          <AccentPicker color={accent} onChange={onAccentChange} />
         </section>
 
         {/* categories */}

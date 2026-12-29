@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, Check, Minus, Plus, Sparkles } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { CalendarDays, Check, Minus, PiggyBank, Plus, Sparkles } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { getQuickSpends } from "../store/useStore";
 import type {
@@ -16,6 +16,7 @@ import {
   takeLastGrapheme,
   toISODate,
 } from "../utils/format";
+import { isSavingsGoal, savedForGoal, canCorrectDeposit, isSavingsTransfer } from "../store/savings";
 import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 
@@ -44,10 +45,16 @@ export function AddTransactionScreen({
   onClose: () => void;
   onHome: () => void;
 }) {
-  const { addTransaction, updateTransaction, addCategory, getCategoriesByType, transactions } =
+  const { addTransaction, updateTransaction, addCategory, getCategoriesByType, transactions, plannedExpenses, depositSavings, editSavingsDeposit } =
     useAppStore();
 
+  const submitted=useRef(false);
   const editing = Boolean(initial);
+  const editingDeposit=Boolean(initial && isSavingsTransfer(initial));
+  const [selectSavings,setSelectSavings]=useState(editingDeposit);
+  const [goalId,setGoalId]=useState(initial?.savingsGoalId ?? "");
+  const goals=plannedExpenses.filter(isSavingsGoal);
+  const targetGoal=goals.find(p=>p.id===goalId);
   const [type, setType] = useState<TransactionType>(initial?.type ?? defaultType);
   const [expr, setExpr] = useState<string>(initial ? String(initial.amount) : "");
   const [categoryId, setCategoryId] = useState<string>(initial?.categoryId || "");
@@ -65,7 +72,9 @@ export function AddTransactionScreen({
 
   const categories = getCategoriesByType(type);
   const result = useMemo(() => evaluateExpression(expr), [expr]);
-  const valid = result !== null && result > 0 && Boolean(categoryId);
+  const valid = result !== null && result > 0 && (
+    selectSavings ? Math.round(result*100)>0 && !!targetGoal && (!editingDeposit || !!initial && canCorrectDeposit({transactions,plannedExpenses},initial,result))
+    : Boolean(categoryId));
 
   // Состояние кнопок выбора даты: всегда видно, какой вариант активен
   const todayISO = toISODate(new Date());
@@ -79,9 +88,9 @@ export function AddTransactionScreen({
   const isCustomDate = !isToday && !isYesterday;
 
   const quickSpends = useMemo(
-    () => (editing || type !== "expense" ? [] : getQuickSpends(transactions, 6)),
+    () => (editing || selectSavings || type !== "expense" ? [] : getQuickSpends(transactions, 6)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transactions, type, editing]
+    [transactions, type, editing, selectSavings]
   );
 
   /** Открыть калькулятор, предварительно убрав системную клавиатуру */
@@ -114,6 +123,7 @@ export function AddTransactionScreen({
 
   const switchType = (t: TransactionType) => {
     setType(t);
+    if(t==="income") {setSelectSavings(false);setGoalId("");}
     const cat = getCategoriesByType(t).find((c) => c.id === categoryId);
     if (!cat) setCategoryId("");
     setCreatingCat(false);
@@ -131,10 +141,16 @@ export function AddTransactionScreen({
   };
 
   const save = () => {
-    if (!valid || result === null) return;
+    if (!valid || result === null || submitted.current) return;
+    submitted.current=true;
     const now = new Date();
     const [y, m, d] = dateVal.split("-").map(Number);
     const date = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds());
+    if(selectSavings && targetGoal) {
+      if(editingDeposit && initial) editSavingsDeposit(initial.id,result,date,comment.trim());
+      else if(!editing) depositSavings(goalId,result,date,comment.trim());
+      onClose();return;
+    }
     const payload = {
       type,
       amount: result,
@@ -154,18 +170,18 @@ export function AddTransactionScreen({
   };
 
   return (
-    <FullscreenForm onHome={onHome} label={editing ? "Редактирование операции" : type === "income" ? "Новый доход" : "Новый расход"}>
+    <FullscreenForm onHome={onHome} label={selectSavings ? "Пополнение накоплений" : editing ? "Редактирование операции" : type === "income" ? "Новый доход" : "Новый расход"}>
       {/* header */}
       <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
         <span className="w-10" aria-hidden="true" />
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
-          {editing ? "Изменить" : "Новая операция"}
+          {editingDeposit ? "Изменить пополнение" : editing ? "Изменить" : "Новая операция"}
         </h1>
         <span className="w-10" />
       </header>
 
       {/* type switch */}
-      <div className="shrink-0 px-5">
+      {!editingDeposit && <div className="shrink-0 px-5">
         <div className="relative grid grid-cols-2 rounded-full border border-line bg-surface p-1">
           <span
             className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -188,6 +204,8 @@ export function AddTransactionScreen({
           ))}
         </div>
       </div>
+
+      }
 
       {/* amount */}
       <div className="relative z-20 shrink-0 px-5 pt-5 pb-2 text-center">
@@ -247,6 +265,27 @@ export function AddTransactionScreen({
           </div>
         )}
 
+        {type==="expense" && (!editing || editingDeposit) && (
+          <section className="space-y-2">
+            <button type="button" aria-expanded={selectSavings} onClick={()=>{if(editingDeposit)return;setSelectSavings(v=>!v);setGoalId("");setCategoryId("");setCreatingCat(false);setPadVisible(false);}}
+              className={`press flex min-h-12 w-full items-center gap-2 rounded-2xl border px-3 text-left text-sm font-bold ${selectSavings?"bg-accent-soft border-accent text-accent-ink":"bg-surface border-line text-ink"}`}>
+              <PiggyBank size={20}/> Накопления
+              <span className="ml-auto text-xs text-muted">{selectSavings?"Выбери цель":"Перевести в цель"}</span>
+            </button>
+            {selectSavings && <>
+              {goals.length===0 && <p className="rounded-2xl bg-surface2 p-3 text-xs text-muted">Создай накопительную цель в разделе «Планы», чтобы пополнять её.</p>}
+              {goals.filter(p=>!editingDeposit || p.id===goalId).map(p=>(
+                <button key={p.id} type="button" aria-pressed={goalId===p.id} onClick={()=>setGoalId(p.id)}
+                  className={`press flex w-full items-center justify-between gap-2 rounded-2xl border p-3 text-left ${goalId===p.id?"border-accent bg-accent-soft":"border-line bg-surface"}`}>
+                  <span><span className="block text-sm font-bold">{p.title}</span><span className="block text-xs text-muted">Отложено {formatMoney(savedForGoal(p,transactions))} из {formatMoney(p.amount)}</span></span>
+                  {goalId===p.id&&<Check size={18} className="shrink-0 text-accent-ink"/>}
+                </button>))}
+              <p className="text-xs text-muted">Деньги уйдут из доступного баланса, но не попадут в расходы.</p>
+            </>}
+          </section>
+        )}
+
+        {!selectSavings && <>
         {/* categories */}
         <div>
           <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
@@ -398,6 +437,8 @@ export function AddTransactionScreen({
           </div>
         )}
 
+        </>}
+
         {/* comment + date */}
         <div className="grid gap-2.5">
           <input
@@ -501,7 +542,7 @@ export function AddTransactionScreen({
             }`}
           >
             <Check size={18} strokeWidth={3.2} />
-            {editing ? "Сохранить" : type === "income" ? "Добавить доход" : "Добавить расход"}
+            {editing ? "Сохранить" : selectSavings ? "Пополнить накопления" : type === "income" ? "Добавить доход" : "Добавить расход"}
           </button>
         )}
       </div>

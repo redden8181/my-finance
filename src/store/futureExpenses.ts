@@ -1,5 +1,6 @@
 import { loanDate, nextLoanInstallment, recordLoanPayment } from "./loans.ts";
 import type { Loan, PlannedExpense, StoredData, Transaction } from "../types";
+import { savedForGoal, returnSavings, isSavingsTransfer } from "./savings.ts";
 import { daysInMonth, toISODate } from "../utils/format.ts";
 
 export const NOTICE_DAYS = 10;
@@ -49,7 +50,7 @@ function visible(
   };
 }
 
-function fromPlan(plan: PlannedExpense, today: Date, includeLater = false): FutureExpense | null {
+function fromPlan(plan: PlannedExpense, today: Date, includeLater = false, transactions: Transaction[] = []): FutureExpense | null {
   const first = new Date(plan.dueDate);
   const monthly = plan.repeat === "monthly";
   const paid = monthly && plan.lastPaidDueDate ? new Date(plan.lastPaidDueDate) : null;
@@ -58,13 +59,13 @@ function fromPlan(plan: PlannedExpense, today: Date, includeLater = false): Futu
     ? monthlyDate(nextMonth(paid), plan.dueDay ?? first.getDate())
     : first;
   const goalSaved = !monthly && typeof plan.goalSaved === "number" && Number.isFinite(plan.goalSaved)
-    ? Math.max(0, plan.goalSaved) : undefined;
+    ? savedForGoal(plan,transactions) : undefined;
   return visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly, goalSaved }, due, today, includeLater);
 }
 
 function fromTransaction(tx: Transaction, today: Date, includeLater = false): FutureExpense | null {
   const day = tx.dueDay;
-  if (tx.reminderDisabled || tx.type !== "expense" || tx.flag !== "regular" || tx.recurrencePeriod !== "monthly"
+  if (isSavingsTransfer(tx) || tx.reminderDisabled || tx.type !== "expense" || tx.flag !== "regular" || tx.recurrencePeriod !== "monthly"
     || day === undefined || !Number.isInteger(day) || day < 1 || day > 31) return null;
 
   // Старый шаблон создавался из уже проведённого расхода, а не из будущего плана.
@@ -90,7 +91,7 @@ function isLinked(data: ExpenseData, source: "plan" | "transaction", id: string)
 
 export function getFutureExpenses(data: ExpenseData, today: Date, includeLater = false): FutureExpense[] {
   return [
-    ...data.plannedExpenses.filter((p) => !isLinked(data, "plan", p.id)).map((p) => fromPlan(p, today, includeLater)),
+    ...data.plannedExpenses.filter((p) => !isLinked(data, "plan", p.id)).map((p) => fromPlan(p, today, includeLater, data.transactions)),
     ...data.transactions.filter((tx) => !isLinked(data, "transaction", tx.id)).map((tx) => fromTransaction(tx, today, includeLater)),
     ...(data.loans ?? []).map((loan) => fromLoan(loan, today, includeLater)),
   ].filter((item): item is FutureExpense => item !== null)
@@ -123,7 +124,7 @@ export function getMonthFutureExpenses(data: ExpenseData, today: Date): FutureEx
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1, 12);
   for (const plan of data.plannedExpenses) {
     if (plan.repeat !== "monthly" || isLinked(data, "plan", plan.id)) continue;
-    const next = fromPlan(plan, today, true);
+    const next = fromPlan(plan, today, true, data.transactions);
     if (!next || next.cycle.slice(0, 7) >= month) continue;
     const due = monthlyDate(monthStart, plan.dueDay ?? new Date(plan.dueDate).getDate());
     const item = visible({ source: "plan", id: plan.id, title: plan.title, amount: plan.amount, categoryId: plan.categoryId, monthly: true }, due, today, true);
@@ -163,7 +164,7 @@ export function recordFutureExpense<T extends ExpenseData>(data: T, target: Targ
   if (isLinked(data, target.source, target.id)) return data;
   const plan = target.source === "plan" ? data.plannedExpenses.find((p) => p.id === target.id) : undefined;
   const legacy = target.source === "transaction" ? data.transactions.find((t) => t.id === target.id) : undefined;
-  const current = plan ? fromPlan(plan, now) : legacy ? fromTransaction(legacy, now) : null;
+  const current = plan ? fromPlan(plan, now, false, data.transactions) : legacy ? fromTransaction(legacy, now) : null;
 
   // Повторный клик или старое окно подтверждения не могут оплатить другой месяц.
   if (!current || current.cycle !== target.cycle) return data;
@@ -179,10 +180,11 @@ export function recordFutureExpense<T extends ExpenseData>(data: T, target: Targ
     flag: current.monthly ? "regular" : "planned",
     ...(current.monthly ? { recurrencePeriod: "monthly" } : {}),
   };
+  const prepared = plan && current.goalSaved !== undefined ? returnSavings(data,plan.id,now,expenseId+":savings-return","Накопления использованы при покупке") : data;
   return {
-    ...data,
+    ...prepared,
     transactions: [
-      ...data.transactions.map((t) => legacy && t.id === legacy.id ? { ...t, lastPaidAt: date, lastPaidDueDate } : t),
+      ...prepared.transactions.map((t) => legacy && t.id === legacy.id ? { ...t, lastPaidAt: date, lastPaidDueDate } : t),
       payment,
     ],
     plannedExpenses: !plan ? data.plannedExpenses : current.monthly

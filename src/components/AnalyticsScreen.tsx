@@ -85,7 +85,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
     [transactions, cursor]
   );
 
-  const monthlyGroups = useMemo(() => groupTransactionsByDate(mode === "all" ? stats.list : stats.list.filter(tx => tx.type === mode)), [stats.list, mode]);
+  const monthlyGroups = useMemo(() => groupTransactionsByDate(mode === "all" ? stats.allList : stats.list.filter(tx => tx.type === mode)), [stats.allList, stats.list, mode]);
 
   const categoryRows = useMemo(() => {
     // Группировка по паре «категория + тип», чтобы долги
@@ -237,6 +237,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
                 {formatMoney(stats.net, true)}
               </span>
             </div>
+            {stats.savingsNet!==0 && <div className="mt-2 flex justify-between text-xs font-semibold text-muted"><span>{stats.savingsNet>0?"В накопления":"Из накоплений"}</span><b className="text-accent-ink tabular-nums">{formatMoney(-stats.savingsNet,true)}</b></div>}
           </section>
 
           {/* mode toggle */}

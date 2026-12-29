@@ -20,6 +20,9 @@ export interface Transaction {
   lastPaidDueDate?: string; // срок оплаченного цикла
   loanId?: string;
   loanInstallmentId?: string;
+  savingsGoalId?: string;
+  savingsKind?: "deposit" | "return";
+  savingsGoalTitle?: string;
   debtId?: string; // связь с долгом
   debtKind?: "open" | "repay";
 }
@@ -69,6 +72,7 @@ export interface MonthlyReport {
   year: number;
   totalIncome: number;
   totalExpenses: number;
+  savingsNet?: number;
   balance: number;
   carryoverFromPrevious: number;
   closedAt: string;

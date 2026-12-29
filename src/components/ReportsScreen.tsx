@@ -93,6 +93,7 @@ export function ReportsScreen() {
             </span>
             <span className="font-bold text-expense tabular-nums">{formatMoney(stats.expense)}</span>
           </div>
+          {stats.savingsNet!==0 && <div className="flex items-center justify-between"><span className="font-medium text-muted">{stats.savingsNet>0?"В накопления":"Из накоплений"}</span><span className="font-bold text-accent-ink tabular-nums">{formatMoney(-stats.savingsNet,true)}</span></div>}
           <div className="flex items-center justify-between border-t border-line pt-2.5">
             <span className="font-medium text-muted">Баланс месяца</span>
             <span
@@ -268,6 +269,7 @@ export function ReportsScreen() {
                 <span className="font-medium text-muted">Расходы</span>
                 <span className="font-bold text-expense tabular-nums">{formatMoney(detail.totalExpenses)}</span>
               </div>
+              {!!detail.savingsNet && <div className="flex justify-between"><span className="font-medium text-muted">{detail.savingsNet>0?"В накопления":"Из накоплений"}</span><span className="font-bold text-accent-ink tabular-nums">{formatMoney(-detail.savingsNet,true)}</span></div>}
               <div className="flex justify-between border-t border-line pt-2.5">
                 <span className="font-bold">Итог месяца</span>
                 <span

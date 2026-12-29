@@ -207,6 +207,10 @@ export function HomeScreen({
               {formatMoney(monthStats.net, true)}
             </span>
           </span>
+          {monthStats.savingsNet !== 0 && <span className="flex items-center justify-between">
+            <span className="font-medium text-muted">{monthStats.savingsNet>0?"В накопления":"Из накоплений"}</span>
+            <span className="font-bold tabular-nums text-accent-ink">{formatMoney(-monthStats.savingsNet,true)}</span>
+          </span>}
           <span className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-medium text-muted">
               <Package size={14} />

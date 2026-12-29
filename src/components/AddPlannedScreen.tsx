@@ -10,6 +10,7 @@ import {
   takeLastGrapheme,
   toISODate,
 } from "../utils/format";
+import { reservedForGoal } from "../store/savings";
 import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 
@@ -29,7 +30,7 @@ function isoFromDays(days: number): string {
 export function AddPlannedScreen({ onClose, onHome, initial }: {
   onClose: () => void; onHome: () => void; initial?: { plan: PlannedExpense; cycle: string };
 }) {
-  const { addPlannedExpense, updatePlannedExpense, addCategory, getCategoriesByType } = useAppStore();
+  const { addPlannedExpense, updatePlannedExpense, addCategory, getCategoriesByType, transactions } = useAppStore();
 
   const [expr, setExpr] = useState(initial ? String(initial.plan.amount).replace(".", ",") : "");
   const [title, setTitle] = useState(initial?.plan.title ?? "");
@@ -37,6 +38,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
   const [kind, setKind] = useState<"once" | "monthly" | "goal">(
     initial?.plan.repeat === "monthly" ? "monthly" : initial?.plan.goalSaved !== undefined ? "goal" : "once"
   );
+  const reserved = initial ? reservedForGoal(transactions, initial.plan.id) : 0;
   const monthly = kind === "monthly";
   const goal = kind === "goal";
   const [savedText, setSavedText] = useState(initial?.plan.goalSaved !== undefined ? String(initial.plan.goalSaved).replace(".", ",") : "");
@@ -162,6 +164,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
               { value: "goal", label: "Накопление" },
             ] as const).map(option => (
               <button key={option.value} type="button" aria-pressed={kind === option.value}
+                disabled={reserved>0 && option.value!=="goal"}
                 onClick={() => setKind(option.value)}
                 className={`press min-h-11 rounded-2xl border px-1 text-[12px] leading-tight font-bold ${kind === option.value
                   ? "border-accent bg-accent-soft text-accent-ink" : "border-line bg-surface text-muted"}`}>
@@ -171,7 +174,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
           </div>
           {goal && (
             <label className="block rounded-2xl border border-line bg-surface p-3">
-              <span className="text-xs font-semibold text-muted">Уже отложено, ₽</span>
+              <span className="text-xs font-semibold text-muted">Отложено ранее вне кошелька, ₽</span>
               <input aria-label="Уже отложено" inputMode="decimal" value={formatAmountInput(savedText)}
                 placeholder="0" onChange={event => {
                   const value = event.target.value.replace(/\s/g, "");
@@ -179,7 +182,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
                 }}
                 onFocus={() => setPadVisible(false)}
                 className="mt-1 h-10 w-full rounded-xl bg-surface2 px-3 text-base font-semibold outline-none focus:ring-1 focus:ring-accent" />
-              <span className="mt-1 block text-[11px] text-muted">Учитывается только прогресс. Деньги не списываются с баланса.</span>
+              <span className="mt-1 block text-[11px] text-muted">Учитывается только прогресс. Эти деньги не списываются с баланса. {reserved>0 && `Пополнения из кошелька: ${formatMoney(reserved)} (прибавляются отдельно).`}</span>
             </label>
           )}
 
@@ -314,7 +317,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
           <p className="rounded-xl bg-surface2/60 px-3 py-2.5 text-[11px] leading-relaxed font-medium text-muted">
             {goal ? "Цель считается планом, а не долгом. " : ""}
             {monthly ? "Платёж будет в разделе «Позже», а за 10 дней появится в ближайших. " : ""}
-            Баланс изменится только после подтверждения расхода.
+            {goal ? "Создание цели не меняет баланс. Пополняй её из расходов через «Накопления»." : "Баланс изменится только после подтверждения расхода."}
           </p>
         </div>
 

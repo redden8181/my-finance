@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Check, Landmark, Pencil, PiggyBank, Repeat, Trash2 } from "lucide-react";
+import { Check, Landmark, Pencil, PiggyBank, Repeat, Trash2, ArrowDownLeft } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { NOTICE_DAYS, savingsProgress, type FutureExpense } from "../store/futureExpenses";
 import { formatDateFull, formatDateShort, formatMoney, pluralize } from "../utils/format";
+import { savingsTransactions, reservedForGoal } from "../store/savings";
 import { parseLoanAmount } from "../store/loans";
 import { Sheet } from "./Sheet";
 
@@ -26,13 +27,16 @@ function dueLabel(daysUntil: number): string {
 export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = false }: {
   item: FutureExpense; index: number; onEditPlanned: (id: string, cycle: string) => void; homePreview?: boolean;
 }) {
-  const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder } = useAppStore();
+  const { confirmFutureExpense, deletePlannedExpense, getCategoryById, stopRegularReminder, transactions, releaseSavings } = useAppStore();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReturn,setConfirmReturn]=useState(false);
   const [actualText, setActualText] = useState(String(item.amount).replace(".", ","));
   const loan = item.source === "loan";
   const goal = item.goalSaved !== undefined;
   const savings = savingsProgress(item, new Date());
+  const reserved=goal ? reservedForGoal(transactions,item.id) : 0;
+  const transfers=goal ? savingsTransactions(transactions,item.id).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)) : [];
   const canPay = !item.monthly || item.daysUntil <= NOTICE_DAYS;
   const actual = loan || goal ? parseLoanAmount(actualText) : item.amount;
   const cat = getCategoryById(item.categoryId);
@@ -58,7 +62,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
   return (
     <>
       <button
-        onClick={() => { setOpen(true); setConfirmDelete(false); setActualText(String(item.amount).replace(".", ",")); }}
+        onClick={() => { setOpen(true); setConfirmDelete(false); setConfirmReturn(false); setActualText(String(item.amount).replace(".", ",")); }}
         className="press animate-rise relative block w-full overflow-hidden rounded-[22px] border border-line bg-surface px-4 pb-4 pt-3 text-left"
         data-payment-tone={highlightLoan ? "credit" : undefined}
         style={{ animationDelay: `${Math.min(index, 6) * 55}ms`, backgroundImage: loanBackground }}
@@ -109,19 +113,26 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
           </p>
           <p className="mt-1 text-xs font-medium text-muted">
             Срок: {formatDateFull(due)}
-            {goal ? " · накопления не списываются с баланса" : canPay ? " · расход запишется в историю" : " · станет доступен к оплате за 10 дней"}
+            {goal ? " · переводы в цель не считаются расходами" : canPay ? " · расход запишется в историю" : " · станет доступен к оплате за 10 дней"}
           </p>
           {goal && (
             <p className="mt-3 rounded-xl bg-surface2 p-3 text-sm text-muted">
               Отложено {formatMoney(savings.saved)} из {formatMoney(item.amount)}
-              <span className="block text-xs mt-1">Измени сумму накоплений через «Изменить цель». Подтверди расход только после покупки.</span>
+              <span className="block text-xs mt-1">Пополняй цель через «Накопления» при вводе расхода. Подтверди расход только после покупки.</span>
             </p>
           )}
+          {goal && <section className="mt-4 rounded-2xl border border-line bg-surface2/40 p-3 text-left">
+            <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-bold">История пополнений</h4><span className="text-xs font-bold text-accent-ink">{formatMoney(reserved)}</span></div>
+            <p className="mb-2 mt-1 text-[11px] text-muted">Отложено из доступного баланса</p>
+            {transfers.length===0 ? <p className="text-xs text-muted">Пополнений пока нет</p> : <div className="max-h-48 divide-y divide-line overflow-y-auto">{transfers.map(t=><div key={t.id} className="flex items-center justify-between gap-2 py-2 text-sm"><div><p className="font-semibold">{t.savingsKind==="deposit"?"Пополнение":"Возврат на баланс"}</p><p className="text-xs text-muted">{formatDateFull(t.date)}{t.comment?" · "+t.comment:""}</p></div><b className="shrink-0 tabular-nums text-accent-ink">{formatMoney(t.savingsKind==="deposit"?t.amount:-t.amount,true)}</b></div>)}</div>}
+            {reserved>0&&<button type="button" className="press mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-2 py-2 text-xs font-bold text-muted" onClick={()=>{if(!confirmReturn){setConfirmReturn(true);return;}releaseSavings(item.id);setConfirmReturn(false);}}><ArrowDownLeft size={14}/>{confirmReturn?`Вернуть ${formatMoney(reserved)} на баланс?`:"Вернуть накопления на баланс"}</button>}
+          </section>}
           {(loan || goal) && canPay && (
             <label className="mt-4 block text-left text-xs font-semibold text-muted">
               {goal ? "Фактически потрачено, ₽" : "Фактически внесено, ₽"}
               <input inputMode="decimal" value={actualText} onChange={(e) => setActualText(e.target.value)}
                 className="mt-1 h-12 w-full rounded-2xl border border-line bg-surface2 px-4 text-base font-semibold text-ink outline-none focus:border-accent" />
+              {goal && reserved>0 && <span className="mt-2 block font-medium">При покупке отложенные {formatMoney(reserved)} вернутся в доступный баланс и запишется полный расход. Двойного списания не будет.</span>}
               {loan && <span className="mt-2 block font-medium">Подтверждай, только если банк засчитал этот взнос. Другие суммы по графику не изменятся.</span>}
             </label>
           )}
@@ -149,16 +160,17 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
             )}
             {!loan && (
               <button
+                disabled={goal && reserved>0}
                 onClick={() => {
                   if (!confirmDelete) { setConfirmDelete(true); return; }
                   if (item.source === "transaction") stopRegularReminder(item.id);
                   else deletePlannedExpense(item.id);
                   setOpen(false);
                 }}
-                className="press flex h-13 items-center justify-center gap-2 rounded-2xl bg-expense-soft text-[15px] font-bold text-expense"
+                className="press flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-expense-soft text-[15px] font-bold text-expense disabled:opacity-40"
               >
                 <Trash2 size={16} />
-                {item.source === "transaction"
+                {goal && reserved>0 ? "Сначала верни накопления" : item.source === "transaction"
                   ? confirmDelete ? "Выключить? История сохранится" : "Отключить повтор"
                   : confirmDelete ? "Точно удалить план?" : item.monthly ? "Отменить ежемесячный план" : "Удалить план"}
               </button>

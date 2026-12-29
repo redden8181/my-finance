@@ -69,7 +69,7 @@ export function PlansScreen({ onAddPlanned, onEditPlanned, initialView }: {
               ))}
             </div>;
           })}
-          <p className="text-[11px] text-muted">Только даты текущего месяца. Цели накоплений не являются долгом, а планы не списывают баланс.</p>
+          <p className="text-[11px] text-muted">Только даты текущего месяца. Цели накоплений не являются долгом; создание плана не списывает баланс.</p>
         </div>
         <button type="button" onClick={() => setView("all")} className="press mt-3 min-h-11 w-full rounded-2xl bg-accent-soft text-sm font-bold text-accent-ink">Ко всем планам и оплате</button>
       </section>
@@ -115,7 +115,7 @@ export function PlansScreen({ onAddPlanned, onEditPlanned, initialView }: {
               </div>
             )}
             <p className="px-1 text-[11px] leading-relaxed text-muted">
-              В общем итоге все разовые планы, цели (полная стоимость) и ближайший неоплаченный платёж каждого обязательства. Отложенные деньги не списываются с баланса.
+              В общем итоге все разовые планы, цели (полная стоимость) и ближайший неоплаченный платёж каждого обязательства. Пополнения целей уменьшают доступный баланс, но не считаются расходами.
             </p>
           </div>
         )}

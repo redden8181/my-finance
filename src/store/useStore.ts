@@ -19,13 +19,15 @@ import { getFutureExpenses, getMonthFutureExpenses, totalFutureExpenses, recordF
 
 import { normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
 
+import { SAVINGS_CATEGORY_ID, isSavingsTransfer, summarizeTransactions, reservedForGoal, recordSavingsDeposit, returnSavings, correctSavingsDeposit, deleteSavingsDeposit } from "./savings";
+
 const STORAGE_KEY = "koshelek_app_data";
 
 export const ADJUST_CATEGORY_ID = "cat-adjust";
 export const DEBT_CATEGORY_ID = "cat-debt";
 
 /** Служебные категории: скрыты из UI, их нельзя изменить, удалить или переместить. */
-export const SPECIAL_CATEGORY_IDS = [ADJUST_CATEGORY_ID, DEBT_CATEGORY_ID];
+export const SPECIAL_CATEGORY_IDS = [ADJUST_CATEGORY_ID, DEBT_CATEGORY_ID, SAVINGS_CATEGORY_ID];
 
 export function isSpecialCategoryId(id: string): boolean {
   return SPECIAL_CATEGORY_IDS.includes(id);
@@ -39,6 +41,7 @@ export const FLAG_LABELS: Record<TransactionFlag, string> = {
 };
 
 const DEFAULT_CATEGORIES: Category[] = [
+  { id: SAVINGS_CATEGORY_ID, name: "Накопления", icon: "🐷", type: "expense", isDefault: true, isSpecial: true },
   { id: ADJUST_CATEGORY_ID, name: "Корректировка", icon: "⚖️", type: "income", isDefault: true, isSpecial: true },
   { id: DEBT_CATEGORY_ID, name: "Долги", icon: "💸", type: "expense", isDefault: true, isSpecial: true },
   { id: "cat-salary", name: "Зарплата", icon: "💼", type: "income", isDefault: true },
@@ -136,14 +139,8 @@ export function getTransactionsOfMonth(
 }
 
 export function getMonthStats(transactions: Transaction[], year: number, month: number) {
-  const list = getTransactionsOfMonth(transactions, year, month);
-  let income = 0;
-  let expense = 0;
-  for (const t of list) {
-    if (t.type === "income") income += t.amount;
-    else expense += t.amount;
-  }
-  return { list, income, expense, net: income - expense };
+  const allList = getTransactionsOfMonth(transactions, year, month);
+  return {...summarizeTransactions(allList), allList};
 }
 
 /** Остаток на начало месяца (сумма всех операций до его начала) */
@@ -196,7 +193,7 @@ export function getDebtRemaining(debt: Debt, transactions: Transaction[]): numbe
 export function getQuickSpends(transactions: Transaction[], limit = 6) {
   const map = new Map<string, { categoryId: string; amount: number; count: number; last: number }>();
   for (const t of transactions) {
-    if (t.type !== "expense" || t.debtId) continue;
+    if (t.type !== "expense" || t.debtId || isSavingsTransfer(t)) continue;
     const key = `${t.categoryId}|${t.amount}`;
     const entry = map.get(key);
     const time = new Date(t.date).getTime();
@@ -219,7 +216,7 @@ function buildReport(
   year: number,
   month: number
 ): MonthlyReport {
-  const { list, income, expense, net } = getMonthStats(transactions, year, month);
+  const { list, income, expense, net, savingsNet } = getMonthStats(transactions, year, month);
   // Ключ — «категория + тип», чтобы служебная категория долгов
   // не смешивала взятые и выданные суммы в одну строку
   const catMap = new Map<string, { categoryId: string; type: TransactionType; total: number }>();
@@ -238,6 +235,7 @@ function buildReport(
     year,
     totalIncome: income,
     totalExpenses: expense,
+    savingsNet,
     balance: net,
     carryoverFromPrevious: getCarryover(transactions, year, month),
     closedAt: new Date().toISOString(),
@@ -324,13 +322,12 @@ export function useStore() {
   );
 
   const updateTransaction = useCallback((id: string, updates: Partial<Transaction>) => {
-    setData((prev) => updateTransactionWithLoanPayment(prev, id, updates));
+    setData((prev) => prev.transactions.some(t=>t.id===id && isSavingsTransfer(t)) ? prev : updateTransactionWithLoanPayment(prev, id, updates));
   }, []);
 
   const deleteTransaction = useCallback((id: string) => {
-    setData((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== id),
+    setData((prev) => prev.transactions.some(t=>t.id===id && isSavingsTransfer(t)) ? deleteSavingsDeposit(prev,id) : ({
+      ...prev, transactions: prev.transactions.filter((t) => t.id !== id),
     }));
   }, []);
 
@@ -417,7 +414,7 @@ export function useStore() {
     (id: string, planned: Omit<PlannedExpense, "id" | "createdAt" | "lastPaidDueDate">) => {
       setData((prev) => ({
         ...prev,
-        plannedExpenses: prev.plannedExpenses.map((p) => p.id === id
+        plannedExpenses: prev.plannedExpenses.map((p) => p.id === id && !(reservedForGoal(prev.transactions,id)>0 && (planned.goalSaved===undefined || planned.repeat==="monthly"))
           ? { ...p, ...planned, repeat: planned.repeat, dueDay: planned.dueDay, goalSaved: planned.goalSaved }
           : p),
       }));
@@ -428,9 +425,19 @@ export function useStore() {
   const deletePlannedExpense = useCallback((id: string) => {
     setData((prev) => ({
       ...prev,
-      plannedExpenses: prev.plannedExpenses.filter((p) => p.id !== id),
+      plannedExpenses: prev.plannedExpenses.filter((p) => p.id !== id || reservedForGoal(prev.transactions,id)>0),
     }));
   }, []);
+
+  const depositSavings=useCallback((goalId:string,amount:number,date:Date,note:string)=>{
+    const id=uuid();setData(prev=>recordSavingsDeposit(prev,goalId,amount,date,id,note));
+  },[]);
+  const releaseSavings=useCallback((goalId:string)=>{
+    const id=uuid();setData(prev=>returnSavings(prev,goalId,new Date(),id,"Возврат накоплений на баланс"));
+  },[]);
+  const editSavingsDeposit=useCallback((id:string,amount:number,date:Date,note:string)=>{
+    setData(prev=>correctSavingsDeposit(prev,id,amount,date,note));
+  },[]);
 
   /* --- debts --- */
 
@@ -707,6 +714,9 @@ export function useStore() {
     balance,
     plannedTotal,
     addPlannedExpense,
+    depositSavings,
+    releaseSavings,
+    editSavingsDeposit,
     updatePlannedExpense,
     confirmFutureExpense,
     deletePlannedExpense,

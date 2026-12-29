@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { House, Plus } from "lucide-react";
+import { edgeGestureIsTap, edgeGesturePhase, type EdgeGesturePhase } from "../utils/edgeGesture";
 
 const POSITION_KEY = "koshelek_edge_action_position_v1";
 const DEFAULT_POSITION = 51;
@@ -32,11 +33,12 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
     pointerId: number;
     startX: number;
     startY: number;
+    startedAt: number;
     centerY: number;
     height: number;
     initial: number;
     next: number;
-    moved: boolean;
+    phase: EdgeGesturePhase;
   } | null>(null);
   const ignoreClick = useRef(false);
 
@@ -46,8 +48,8 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
     const container = inForm ? event.currentTarget.parentElement?.getBoundingClientRect() : undefined;
     ignoreClick.current = false;
     gesture.current = {
-      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      centerY: rect.top + rect.height / 2 - (container?.top ?? 0), height: container?.height ?? window.innerHeight, initial: position, next: position, moved: false,
+      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startedAt: event.timeStamp,
+      centerY: rect.top + rect.height / 2 - (container?.top ?? 0), height: container?.height ?? window.innerHeight, initial: position, next: position, phase: "pending",
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -57,9 +59,11 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
     if (!g || g.pointerId !== event.pointerId) return;
     const dx = event.clientX - g.startX;
     const dy = event.clientY - g.startY;
-    if (!g.moved && Math.hypot(dx, dy) < 7) return;
-    g.moved = true;
+    g.phase = edgeGesturePhase(g.phase, event.timeStamp - g.startedAt, dx, dy);
+    if (g.phase === "pending") return;
+    // Once a premature swipe is detected, it stays cancelled until lift.
     ignoreClick.current = true;
+    if (g.phase !== "dragging") return;
     setDragging(true);
     g.next = clampPosition((g.centerY + dy) / Math.max(1, g.height) * 100);
     setPosition(g.next);
@@ -68,14 +72,17 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
   const finish = (event: PointerEvent<HTMLButtonElement>, cancelled = false) => {
     const g = gesture.current;
     if (!g || g.pointerId !== event.pointerId) return;
+    if (!cancelled) handlePointerMove(event); // Also catch movement delivered only at pointer-up.
     gesture.current = null;
     setDragging(false);
     if (cancelled) {
       ignoreClick.current = true;
-      if (g.moved) setPosition(g.initial);
-    } else if (g.moved) {
-      ignoreClick.current = true;
-      try { localStorage.setItem(POSITION_KEY, String(g.next)); } catch { /* Keep in-memory position. */ }
+      if (g.phase === "dragging") setPosition(g.initial);
+    } else {
+      ignoreClick.current = !edgeGestureIsTap(g.phase, event.timeStamp - g.startedAt);
+      if (g.phase === "dragging") {
+        try { localStorage.setItem(POSITION_KEY, String(g.next)); } catch { /* Keep in-memory position. */ }
+      }
     }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);

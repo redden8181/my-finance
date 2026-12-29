@@ -294,3 +294,11 @@ html[data-wallet-fullscreen-active] #root {
 .accent-range::-moz-range-thumb {
   width:20px; height:20px; border-radius:50%; background:var(--surface); border:2px solid var(--accent);
 }
+
+/* The home action lives inside the modal (outside its scroll area) so inert
+   background content stays inaccessible and the keyboard can resize it. */
+.wallet-edge-action[data-in-form="true"] {
+  position: absolute;
+  right: 0;
+  z-index: 45;
+}

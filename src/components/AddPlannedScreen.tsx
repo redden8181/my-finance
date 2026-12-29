@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, Plus, X } from "lucide-react";
+import { CalendarDays, Check, Plus } from "lucide-react";
 import type { PlannedExpense } from "../types";
 import { useAppStore } from "../store/StoreContext";
 import {
@@ -26,8 +26,8 @@ function isoFromDays(days: number): string {
   return toISODate(d);
 }
 
-export function AddPlannedScreen({ onClose, initial }: {
-  onClose: () => void; initial?: { plan: PlannedExpense; cycle: string };
+export function AddPlannedScreen({ onClose, onHome, initial }: {
+  onClose: () => void; onHome: () => void; initial?: { plan: PlannedExpense; cycle: string };
 }) {
   const { addPlannedExpense, updatePlannedExpense, addCategory, getCategoriesByType } = useAppStore();
 
@@ -115,15 +115,9 @@ export function AddPlannedScreen({ onClose, initial }: {
   };
 
   return (
-    <FullscreenForm label="Запланированная трата">
+    <FullscreenForm onHome={onHome} label="Запланированная трата">
       <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
-        <button
-          onClick={onClose}
-          className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
-          aria-label="Закрыть"
-        >
-          <X size={19} />
-        </button>
+        <span className="w-10" aria-hidden="true" />
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
           {initial ? "Изменить трату" : "Будущая трата"}
         </h1>

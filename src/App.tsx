@@ -10,7 +10,7 @@ import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { accentTokens, readAccent, saveAccent } from "./utils/accent";
-import { EdgeActionButton } from "./components/EdgeActionButton";
+import { EdgeActionButton, EdgeActionPositionProvider } from "./components/EdgeActionButton";
 
 type WalletScreen = "home" | "plans" | "debts" | "analytics" | "settings";
 type Overlay = null | "add" | "edit" | "planned";
@@ -68,6 +68,13 @@ function AppShell() {
   };
 
   const openNewTransaction = () => setOverlay("add");
+  const returnHome = () => {
+    setOverlay(null);
+    setEditingTx(null);
+    setEditingPlan(null);
+    openTab("home");
+    window.scrollTo(0, 0);
+  };
 
   const openEdit = (tx: Transaction) => {
     setEditingTx(tx);
@@ -151,13 +158,14 @@ function AppShell() {
       </main>
 
       <EdgeActionButton home={tab === "home"} hidden={overlay !== null}
-        onActivate={tab === "home" ? openNewTransaction : () => openTab("home")} />
+        onActivate={tab === "home" ? openNewTransaction : returnHome} />
 
       {/* overlays */}
-      {overlay === "add" && <AddTransactionScreen onClose={() => setOverlay(null)} />}
+      {overlay === "add" && <AddTransactionScreen onHome={returnHome} onClose={() => setOverlay(null)} />}
       {overlay === "edit" && editingTx && (
         <AddTransactionScreen
           initial={editingTx}
+          onHome={returnHome}
           onClose={() => {
             setOverlay(null);
             setEditingTx(null);
@@ -165,7 +173,7 @@ function AppShell() {
         />
       )}
       {overlay === "planned" && (
-        <AddPlannedScreen initial={editingPlan ?? undefined} onClose={() => {
+        <AddPlannedScreen onHome={returnHome} initial={editingPlan ?? undefined} onClose={() => {
           setOverlay(null);
           setEditingPlan(null);
         }} />
@@ -177,7 +185,7 @@ function AppShell() {
 export default function App() {
   return (
     <StoreProvider>
-      <AppShell />
+      <EdgeActionPositionProvider><AppShell /></EdgeActionPositionProvider>
     </StoreProvider>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { House, Plus } from "lucide-react";
 
 const POSITION_KEY = "koshelek_edge_action_position_v1";
@@ -16,14 +16,24 @@ function readPosition() {
   return DEFAULT_POSITION;
 }
 
-export function EdgeActionButton({ home, hidden, onActivate }: { home: boolean; hidden: boolean; onActivate: () => void }) {
-  const [position, setPosition] = useState(readPosition);
+const PositionContext = createContext<{ position: number; setPosition: (position: number) => void } | null>(null);
+
+export function EdgeActionPositionProvider({children}: {children: ReactNode}) {
+  const [position,setPosition]=useState(readPosition);
+  return <PositionContext.Provider value={{position,setPosition}}>{children}</PositionContext.Provider>;
+}
+
+export function EdgeActionButton({ home, hidden = false, onActivate, inForm = false }: { home: boolean; hidden?: boolean; onActivate: () => void; inForm?: boolean }) {
+  const shared = useContext(PositionContext);
+  const [fallbackPosition, setFallbackPosition] = useState(readPosition);
+  const {position,setPosition}=shared ?? {position:fallbackPosition,setPosition:setFallbackPosition};
   const [dragging, setDragging] = useState(false);
   const gesture = useRef<{
     pointerId: number;
     startX: number;
     startY: number;
     centerY: number;
+    height: number;
     initial: number;
     next: number;
     moved: boolean;
@@ -33,10 +43,11 @@ export function EdgeActionButton({ home, hidden, onActivate }: { home: boolean; 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
+    const container = inForm ? event.currentTarget.parentElement?.getBoundingClientRect() : undefined;
     ignoreClick.current = false;
     gesture.current = {
       pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      centerY: rect.top + rect.height / 2, initial: position, next: position, moved: false,
+      centerY: rect.top + rect.height / 2 - (container?.top ?? 0), height: container?.height ?? window.innerHeight, initial: position, next: position, moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -50,7 +61,7 @@ export function EdgeActionButton({ home, hidden, onActivate }: { home: boolean; 
     g.moved = true;
     ignoreClick.current = true;
     setDragging(true);
-    g.next = clampPosition((g.centerY + dy) / Math.max(1, window.innerHeight) * 100);
+    g.next = clampPosition((g.centerY + dy) / Math.max(1, g.height) * 100);
     setPosition(g.next);
   };
 
@@ -77,8 +88,9 @@ export function EdgeActionButton({ home, hidden, onActivate }: { home: boolean; 
     aria-label={home ? "Добавить операцию" : "Назад на главную"}
     aria-haspopup={home ? "dialog" : undefined}
     className="wallet-edge-action focus-visible:outline-2 focus-visible:outline-accent"
+    data-in-form={inForm ? "true" : undefined}
     data-dragging={dragging}
-    style={{ top: `clamp(calc(env(safe-area-inset-top) + 82px), ${position}%, calc(100% - env(safe-area-inset-bottom) - 48px))` }}
+    style={{ top: `clamp(min(calc(env(safe-area-inset-top) + 82px), 50%), ${position}%, max(50%, calc(100% - env(safe-area-inset-bottom) - 48px)))` }}
     onPointerDown={handlePointerDown}
     onPointerMove={handlePointerMove}
     onPointerUp={(event) => finish(event)}

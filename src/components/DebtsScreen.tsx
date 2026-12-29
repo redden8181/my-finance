@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Trash2,
   UserRound,
-  X,
 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import type { Debt, DebtDirection } from "../types";
@@ -504,15 +503,9 @@ export function DebtsScreen({
 
       {/* форма нового долга */}
       {adding && (
-        <FullscreenForm label="Новый долг">
+        <FullscreenForm label="Новый долг" onHome={() => { closeNewDebt(); onClose(); }}>
           <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
-            <button
-              onClick={closeNewDebt}
-              className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
-              aria-label="Закрыть"
-            >
-              <X size={19} />
-            </button>
+            <span className="w-10" aria-hidden="true" />
             <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
               Новый долг
             </h1>

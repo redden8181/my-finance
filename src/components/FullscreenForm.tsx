@@ -1,8 +1,9 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { EdgeActionButton } from "./EdgeActionButton";
 import { useVisibleViewport } from "./useVisibleViewport";
 
-export function FullscreenForm({ children, label }: { children: ReactNode; label: string }) {
+export function FullscreenForm({ children, label, onHome }: { children: ReactNode; label: string; onHome: () => void }) {
   const viewportRef = useVisibleViewport();
 
   useLayoutEffect(() => {
@@ -27,9 +28,10 @@ export function FullscreenForm({ children, label }: { children: ReactNode; label
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] animate-sheet touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain bg-bg"
+        className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] animate-sheet touch-pan-y overflow-hidden overscroll-contain bg-bg"
       >
-        <div className="flex h-full flex-col">{children}</div>
+        <div className="flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain">{children}</div>
+        <EdgeActionButton home={false} inForm onActivate={() => { (document.activeElement as HTMLElement | null)?.blur(); onHome(); }} />
       </div>
     </>,
     document.body,

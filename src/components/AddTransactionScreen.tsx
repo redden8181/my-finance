@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, Minus, Plus, Sparkles, X } from "lucide-react";
+import { CalendarDays, Check, Minus, Plus, Sparkles } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { getQuickSpends } from "../store/useStore";
 import type {
@@ -37,10 +37,12 @@ export function AddTransactionScreen({
   initial,
   defaultType = "expense",
   onClose,
+  onHome,
 }: {
   initial?: Transaction | null;
   defaultType?: TransactionType;
   onClose: () => void;
+  onHome: () => void;
 }) {
   const { addTransaction, updateTransaction, addCategory, getCategoriesByType, transactions } =
     useAppStore();
@@ -152,16 +154,10 @@ export function AddTransactionScreen({
   };
 
   return (
-    <FullscreenForm label={editing ? "Редактирование операции" : type === "income" ? "Новый доход" : "Новый расход"}>
+    <FullscreenForm onHome={onHome} label={editing ? "Редактирование операции" : type === "income" ? "Новый доход" : "Новый расход"}>
       {/* header */}
       <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
-        <button
-          onClick={onClose}
-          className="press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface"
-          aria-label="Закрыть"
-        >
-          <X size={19} />
-        </button>
+        <span className="w-10" aria-hidden="true" />
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
           {editing ? "Изменить" : "Новая операция"}
         </h1>

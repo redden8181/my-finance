@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { House, Plus } from "lucide-react";
+import { ArrowLeft, House, Plus } from "lucide-react";
 import { edgeGestureIsTap, edgeGesturePhase, type EdgeGesturePhase } from "../utils/edgeGesture";
 
 const POSITION_KEY = "koshelek_edge_action_position_v1";
@@ -24,7 +24,7 @@ export function EdgeActionPositionProvider({children}: {children: ReactNode}) {
   return <PositionContext.Provider value={{position,setPosition}}>{children}</PositionContext.Provider>;
 }
 
-export function EdgeActionButton({ home, hidden = false, onActivate, inForm = false }: { home: boolean; hidden?: boolean; onActivate: () => void; inForm?: boolean }) {
+export function EdgeActionButton({ home, hidden = false, onActivate, inForm = false, back = false }: { home: boolean; hidden?: boolean; onActivate: () => void; inForm?: boolean; back?: boolean }) {
   const shared = useContext(PositionContext);
   const [fallbackPosition, setFallbackPosition] = useState(readPosition);
   const {position,setPosition}=shared ?? {position:fallbackPosition,setPosition:setFallbackPosition};
@@ -92,8 +92,8 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
   return <button
     type="button"
     hidden={hidden}
-    aria-label={home ? "Добавить операцию" : "Назад на главную"}
-    aria-haspopup={home ? "dialog" : undefined}
+    aria-label={back ? "Назад" : home ? "Добавить операцию" : "Назад на главную"}
+    aria-haspopup={home && !back ? "dialog" : undefined}
     className="wallet-edge-action focus-visible:outline-2 focus-visible:outline-accent"
     data-in-form={inForm ? "true" : undefined}
     data-dragging={dragging}
@@ -110,6 +110,6 @@ export function EdgeActionButton({ home, hidden = false, onActivate, inForm = fa
       onActivate();
     }}
   >
-    {home ? <Plus size={27} strokeWidth={2.6} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
+    {back ? <ArrowLeft size={27} strokeWidth={2.5} aria-hidden="true" /> : home ? <Plus size={27} strokeWidth={2.6} aria-hidden="true" /> : <House size={27} strokeWidth={2.4} aria-hidden="true" />}
   </button>;
 }

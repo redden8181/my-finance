@@ -3,10 +3,11 @@ import type { Transaction } from "../types";
 import { formatDateFull, formatDateShort, formatDayLabel, formatMoney } from "../utils/format";
 import { TransactionItem } from "./TransactionItem";
 
-export function TransactionDayGroups({ groups, onEdit, relative = false }: {
+export function TransactionDayGroups({ groups, onEdit, relative = false, compact = false }: {
   groups: readonly TransactionDayGroup[];
   onEdit: (tx: Transaction) => void;
   relative?: boolean;
+  compact?: boolean;
 }) {
   const thisYear = String(new Date().getFullYear());
   return (
@@ -29,7 +30,7 @@ export function TransactionDayGroups({ groups, onEdit, relative = false }: {
               )}
             </div>
             <div className="divide-y divide-line rounded-[22px] border border-line bg-surface px-4">
-              {transactions.map((tx) => <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} />)}
+              {transactions.map((tx) => <TransactionItem key={tx.id} tx={tx} onEdit={onEdit} compact={compact} />)}
             </div>
           </div>
         );

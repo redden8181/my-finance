@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
-import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2, X, Calculator } from "lucide-react";
+import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2, Calculator } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
 import { loanDate, parseLoanAmount, generateMonthlyLoanSchedule, MAX_GENERATED_INSTALLMENTS } from "../store/loans";
 import type { Loan, LoanScheduleInput } from "../types";
@@ -245,18 +245,9 @@ export function LoanEditor({
   );
 
   return (
-    <Sheet open onClose={closeEditor}>
+    <Sheet label={mode === "replace" ? "Обновить график" : "Новый кредит"} open onClose={closeEditor}>
       <form className="space-y-4 pb-1" onSubmit={submit}>
         <header className="pt-1">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-[17px] font-semibold">
-              {mode === "replace" ? "Обновить график" : "Новый кредит"}
-            </h2>
-            <button type="button" onClick={closeEditor} aria-label="Закрыть редактор кредита"
-              className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface2/50 text-muted focus-visible:outline-2 focus-visible:outline-accent">
-              <X size={19} aria-hidden="true" />
-            </button>
-          </div>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
             {mode === "replace"
               ? `${loan?.title || ""}. Меняются только будущие платежи. История, просроченные взносы и платёж на сегодня сохранятся.`

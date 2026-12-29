@@ -106,7 +106,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
         </span>
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)}>
+      <Sheet label={goal?"Накопления":"Платёж"} compact={homePreview} open={open} onClose={() => setOpen(false)}>
         <div className="animate-pop text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] border border-line bg-surface2 text-3xl">{icon}</span>
           <h3 className="mt-4 font-display text-[17px] font-semibold">
@@ -186,7 +186,7 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
           </div>
         </div>
       </Sheet>
-      {skipOpen && linkedLoan && installment && <LoanSkipSheet loan={linkedLoan} installment={installment} onClose={()=>setSkipOpen(false)}/>}
+      {skipOpen && linkedLoan && installment && <LoanSkipSheet loan={linkedLoan} installment={installment} compact={homePreview} onClose={()=>setSkipOpen(false)}/>}
     </>
   );
 }

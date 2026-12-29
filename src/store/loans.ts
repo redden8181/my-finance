@@ -134,6 +134,28 @@ export function deferNextLoanPayment(loan: Loan, rowId: string, expectedDueDate:
   return {...loan,schedule:sortRows(schedule),monthlyAnchorDay:anchored?anchor:loan.monthlyAnchorDay,deferredPayments:[...(loan.deferredPayments??[]),{from:expectedDueDate,to:shifted[0].dueDate!,createdAt:now.toISOString(),amount:next.amount}]};
 }
 
+/** Recalculate only the unpaid tail, leaving real and historical payments, skipped months,
+ * and existing dates/IDs intact; add fresh monthly rows only if the new total needs them. */
+export function recalculateRemainingLoan(loan: Loan, monthlyAmount: number, remainingAmount: number, newIds: string[]): Loan | null {
+  const rows=sortRows(loan.schedule);
+  const next=nextLoanInstallment(loan);
+  if (!next) return null;
+  const index=rows.findIndex(row=>row.id===next.id);
+  const paid=rows.slice(0,index), unpaid=rows.slice(index);
+  if (unpaid.some(row=>row.paidAt)) return null;
+  const generated=generateMonthlyLoanSchedule(next.dueDate,monthlyAmount,remainingAmount);
+  if (!generated || paid.length+generated.length>MAX_GENERATED_INSTALLMENTS) return null;
+  const parsed=rows.map(row=>loanDate(row.dueDate));
+  if (parsed.some(date=>!date)) return null;
+  const anchor=loan.monthlyAnchorDay??parsed.reduce((max,date)=>Math.max(max,date!.getDate()),1);
+  const last=loanDate(unpaid[unpaid.length-1].dueDate)!;
+  const dates=generated.map((_,i)=>unpaid[i]?.dueDate??moveLoanDate(last,i-unpaid.length+1,anchor));
+  if(dates.some(date=>!date)||new Set([...paid.map(row=>row.dueDate),...dates]).size!==paid.length+dates.length) return null;
+  const schedule=[...paid,...generated.map((row,i)=>({id:unpaid[i]?.id??newIds[i-unpaid.length],dueDate:dates[i]!,amount:row.amount}))];
+  if(schedule.some(row=>!row.id)||new Set(schedule.map(row=>row.id)).size!==schedule.length) return null;
+  return {...loan,schedule};
+}
+
 export function nextLoanInstallment(loan: Loan): LoanInstallment | undefined {
   return loan.closedAt ? undefined : sortRows(loan.schedule).find((row) => !row.paidAt);
 }

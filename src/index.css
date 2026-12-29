@@ -215,15 +215,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* iOS can expose the area below VisualViewport through its translucent keyboard.
    Keep the underlying app laid out (and its scroll position) but never paint it. */
-html[data-wallet-fullscreen-active],
-html[data-wallet-fullscreen-active] body {
+html[data-wallet-overlay-active],
+html[data-wallet-overlay-active] body {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
-html[data-wallet-fullscreen-active] #root {
+html[data-wallet-fullscreen-active] #root,
+.wallet-fullscreen[data-wallet-inactive],
+.wallet-compact-overlay[data-wallet-inactive] {
   visibility: hidden;
+  pointer-events: none;
 }
+
+html[data-wallet-overlay-active] #root { touch-action: none; overscroll-behavior: none; pointer-events: none; }
 
 /* Thumb-reachable glass edge action. Position is shared by add/home. */
 .wallet-edge-action {

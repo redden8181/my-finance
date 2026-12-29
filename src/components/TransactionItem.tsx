@@ -9,10 +9,11 @@ import { Sheet } from "./Sheet";
 
 export function TransactionItem({
   tx,
-  onEdit,
+  onEdit, compact=false,
 }: {
   tx: Transaction;
   onEdit: (tx: Transaction) => void;
+  compact?: boolean;
 }) {
   const { getCategoryById, deleteTransaction, transactions, plannedExpenses } = useAppStore();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -61,7 +62,7 @@ export function TransactionItem({
         </span>
       </button>
 
-      <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)}>
+      <Sheet label="Операция" compact={compact} open={sheetOpen} onClose={() => setSheetOpen(false)}>
         <div className="animate-pop">
           <div className="flex items-center gap-4">
             <span className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-line bg-surface2 text-2xl">

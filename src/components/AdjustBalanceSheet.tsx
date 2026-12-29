@@ -26,7 +26,7 @@ export function AdjustBalanceSheet({ open, onClose }: { open: boolean; onClose: 
   };
 
   return (
-    <Sheet open={open} onClose={onClose}>
+    <Sheet label="Корректировка баланса" open={open} onClose={onClose}>
       <div className="animate-pop">
         <div className="flex items-center gap-3">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft">

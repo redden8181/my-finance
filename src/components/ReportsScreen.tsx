@@ -250,7 +250,7 @@ export function ReportsScreen() {
       </section>
 
       {/* report detail */}
-      <Sheet open={detail !== null} onClose={() => setDetail(null)}>
+      <Sheet label="Отчёт за месяц" open={detail !== null} onClose={() => setDetail(null)}>
         {detail && (
           <div className="animate-pop">
             <h3 className="font-display text-[16px] font-semibold tracking-[0.06em]">

@@ -1,23 +1,23 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EdgeActionButton } from "./EdgeActionButton";
 import { useVisibleViewport } from "./useVisibleViewport";
 
-export function FullscreenForm({ children, label, onHome }: { children: ReactNode; label: string; onHome: () => void }) {
+import { registerWalletOverlay, isTopWalletOverlay } from "./walletOverlay";
+
+export function FullscreenForm({ children, label, onHome, back = false }: { children: ReactNode; label: string; onHome: () => void; back?: boolean }) {
   const viewportRef = useVisibleViewport();
 
+  const closeRef=useRef(onHome);
+  closeRef.current=onHome;
   useLayoutEffect(() => {
-    const background = document.getElementById("root");
-    if (!background) return;
-    const page = document.documentElement;
-    const alreadyInert = background.hasAttribute("inert");
-    page.setAttribute("data-wallet-fullscreen-active", "");
-    background.setAttribute("inert", "");
-    return () => {
-      page.removeAttribute("data-wallet-fullscreen-active");
-      if (!alreadyInert) background.removeAttribute("inert");
-    };
-  }, []);
+    const panel=viewportRef.current;
+    if(!panel)return;
+    const release=registerWalletOverlay(panel,"full");
+    const escape=(event: KeyboardEvent)=>{if(event.key==="Escape"&&isTopWalletOverlay(panel)){event.preventDefault();(document.activeElement as HTMLElement|null)?.blur();closeRef.current();}};
+    window.addEventListener("keydown",escape);
+    return ()=>{window.removeEventListener("keydown",escape);release();};
+  }, [viewportRef]);
 
   return createPortal(
     <>
@@ -31,7 +31,7 @@ export function FullscreenForm({ children, label, onHome }: { children: ReactNod
         className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] touch-pan-y overflow-hidden overscroll-contain bg-bg"
       >
         <div className="flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain">{children}</div>
-        <EdgeActionButton home={false} inForm onActivate={() => { (document.activeElement as HTMLElement | null)?.blur(); onHome(); }} />
+        <EdgeActionButton home={false} inForm back={back} onActivate={() => { (document.activeElement as HTMLElement | null)?.blur(); onHome(); }} />
       </div>
     </>,
     document.body,

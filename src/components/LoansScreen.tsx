@@ -10,7 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
-import { loanDate, nextLoanInstallment, parseLoanAmount, rescheduleMonthlyLoan } from "../store/loans";
+import { loanDate, nextLoanInstallment, parseLoanAmount, recalculateRemainingLoan, rescheduleMonthlyLoan, MAX_GENERATED_INSTALLMENTS } from "../store/loans";
 import type { Loan, LoanInstallment } from "../types";
 import { formatDateFull, formatMoney, toISODate } from "../utils/format";
 import {
@@ -21,12 +21,12 @@ import {
   loanSecondary,
 } from "./LoanEditor";
 import { Sheet } from "./Sheet";
-import { LoanSkipSheet } from "./LoanSkipSheet";
+import { FullscreenForm } from "./FullscreenForm";
 
 type Action =
   | { kind: "new"; pdf: boolean }
   | { kind: "replace" | "close" | "reschedule"; loanId: string }
-  | { kind: "pay" | "edit" | "skip"; loanId: string; installmentId: string };
+  | { kind: "edit"; loanId: string; installmentId: string };
 
 const dueLabel = (isoDay: string) => formatDateFull(`${isoDay}T12:00:00`);
 const badge = "rounded-full px-2.5 py-1 text-[11px] leading-none font-bold";
@@ -89,14 +89,14 @@ function LoanCard({
               Все взносы по текущему графику отмечены. Если банк подтвердил полное погашение, закройте кредит.
             </p>
           )}
-          {next && (
-            <button type="button" onClick={() => onAction({ kind: "pay", loanId: loan.id, installmentId: next.id })} className={loanPrimary}>
-              <Check size={17} aria-hidden="true" /> Записать платёж
-            </button>
-          )}
-          {next && <button type="button" onClick={()=>onAction({kind:"skip",loanId:loan.id,installmentId:next.id})} className={`w-full ${loanSecondary}`}>Пропустить платёж</button>}
           {(loan.deferredPayments?.length??0)>0 && <p className="text-xs text-muted">Последний перенос: {dueLabel(loan.deferredPayments!.at(-1)!.from)} → {dueLabel(loan.deferredPayments!.at(-1)!.to)}</p>}
-          <div className="flex flex-wrap gap-2">
+
+        </div>
+      )}
+
+      {expanded && (
+        <div className="space-y-2 border-t border-line px-4 py-3.5">
+          {!loan.closedAt && (<div className="flex flex-wrap gap-2">
             <button type="button" className={`w-full ${loanSecondary}`} onClick={() => onAction({ kind: "reschedule", loanId: loan.id })}>
               <Pencil size={15} aria-hidden="true" /> Редактировать кредит
             </button>
@@ -106,12 +106,7 @@ function LoanCard({
             <button type="button" className={`flex-1 text-accent-ink ${loanSecondary}`} onClick={() => onAction({ kind: "close", loanId: loan.id })}>
               <Archive size={15} aria-hidden="true" /> Закрыть кредит
             </button>
-          </div>
-        </div>
-      )}
-
-      {expanded && (
-        <div className="space-y-2 border-t border-line px-4 py-3.5">
+          </div>)}
           {schedule.slice(0, limit).map((item) => (
             <div key={item.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[17px] bg-surface2/45 px-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -135,14 +130,7 @@ function LoanCard({
                     aria-label={`Изменить взнос за ${dueLabel(item.dueDate)}`}
                     onClick={() => onAction({ kind: "edit", loanId: loan.id, installmentId: item.id })}
                   ><Pencil size={16} aria-hidden="true" /></button>
-                  {next?.id !== item.id && (
-                    <button
-                      type="button"
-                      className="press flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent-soft text-accent-ink"
-                      aria-label={`Записать взнос за ${dueLabel(item.dueDate)}`}
-                      onClick={() => onAction({ kind: "pay", loanId: loan.id, installmentId: item.id })}
-                    ><Check size={17} aria-hidden="true" /></button>
-                  )}
+
                 </div>
               )}
             </div>
@@ -158,71 +146,25 @@ function LoanCard({
   );
 }
 
-function InstallmentSheet({
-  loan,
-  installment,
-  kind,
-  onClose,
-}: {
-  loan: Loan;
-  installment: LoanInstallment;
-  kind: "pay" | "edit";
-  onClose: () => void;
-}) {
-  const { payLoanInstallment, editLoanInstallment } = useAppStore();
-  const [value, setValue] = useState(String(installment.amount).replace(".", ","));
-  const [date, setDate] = useState(installment.dueDate);
-  const [confirmed, setConfirmed] = useState(false);
-  const submitted = useRef(false);
-  const amount = parseLoanAmount(value);
-  const duplicate = loan.schedule.some((item) => item.id !== installment.id && item.dueDate === date);
-  const canSubmit = amount !== null && !loan.closedAt && !installment.paidAt
-    && (kind === "pay" ? confirmed : loanDate(date) !== null && !duplicate);
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit || amount === null || submitted.current) return;
-    submitted.current = true;
-    if (kind === "pay") payLoanInstallment(loan.id, installment.id, amount);
-    else editLoanInstallment(loan.id, installment.id, { dueDate: date, amount });
-    onClose();
-  };
-
-  return (
-    <Sheet open onClose={onClose}>
-      <form className="space-y-4 pb-1" onSubmit={handleSubmit}>
-        <h2 className="font-display text-[17px] font-semibold">
-          {kind === "pay" ? "Записать платёж" : "Изменить взнос"}
-        </h2>
-        <p className="text-[13px] leading-relaxed text-muted">
-          {loan.title} · взнос за {dueLabel(installment.dueDate)} · по графику {formatMoney(installment.amount)}
-        </p>
-        {kind === "edit" && <LoanDateField value={date} onChange={setDate} />}
-        <label className="block space-y-1.5">
-          <span className="text-sm font-bold">{kind === "pay" ? "Сколько внесли, ₽" : "Новая сумма по графику, ₽"}</span>
-          <input value={value} inputMode="decimal" onChange={(event) => setValue(event.target.value)} className={loanField} />
-        </label>
-        {kind === "pay" ? (
-          <>
-            <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl bg-surface2/55 p-3 text-sm font-semibold">
-              <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent" />
-              Банк считает этот взнос оплаченным
-            </label>
-            <p className="text-xs leading-relaxed text-muted">
-              Запишется фактический расход. Остальные суммы по графику не изменятся, даже если вы внесли больше.
-            </p>
-          </>
-        ) : duplicate ? (
-          <p role="alert" className="text-xs text-expense">На эту дату уже есть взнос.</p>
-        ) : (
-          <p className="text-xs leading-relaxed text-muted">Меняется только план. На баланс это не повлияет.</p>
-        )}
-        <button type="submit" disabled={!canSubmit} className={loanPrimary}>
-          <Check size={18} aria-hidden="true" /> {kind === "pay" ? "Записать расход" : "Сохранить взнос"}
-        </button>
-      </form>
-    </Sheet>
-  );
+function InstallmentSheet({loan,installment,onClose}:{loan: Loan; installment: LoanInstallment; onClose:()=>void}) {
+  const {editLoanInstallment}=useAppStore();
+  const [value,setValue]=useState(String(installment.amount).replace(".",","));
+  const [date,setDate]=useState(installment.dueDate);
+  const submitted=useRef(false);
+  const amount=parseLoanAmount(value);
+  const duplicate=loan.schedule.some(row=>row.id!==installment.id&&row.dueDate===date);
+  const canSubmit=amount!==null&&!loan.closedAt&&!installment.paidAt&&loanDate(date)!==null&&!duplicate;
+  const submit=(event:React.FormEvent)=>{event.preventDefault();if(!canSubmit||amount===null||submitted.current)return;submitted.current=true;editLoanInstallment(loan.id,installment.id,{dueDate:date,amount});onClose();};
+  return <FullscreenForm label="Изменить взнос" onHome={onClose} back>
+    <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3"><span className="w-10"/><h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">Изменить взнос</h1><span className="w-10"/></header>
+    <form className="space-y-4 px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-2" onSubmit={submit}>
+      <p className="text-[13px] leading-relaxed text-muted">{loan.title} · взнос за {dueLabel(installment.dueDate)} · по графику {formatMoney(installment.amount)}</p>
+      <LoanDateField value={date} onChange={setDate}/>
+      <label className="block space-y-1.5"><span className="text-sm font-bold">Новая сумма по графику, ₽</span><input value={value} inputMode="decimal" onChange={event=>setValue(event.target.value)} className={loanField}/></label>
+      {duplicate?<p role="alert" className="text-xs text-expense">На эту дату уже есть взнос.</p>:<p className="text-xs text-muted">Меняется только план. На баланс это не повлияет.</p>}
+      <button type="submit" disabled={!canSubmit} className={loanPrimary}><Check size={18}/>Сохранить взнос</button>
+    </form>
+  </FullscreenForm>;
 }
 
 function LoanRescheduleSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
@@ -232,29 +174,48 @@ function LoanRescheduleSheet({ loan, onClose }: { loan: Loan; onClose: () => voi
   const [confirmed, setConfirmed] = useState(false);
   const [history, setHistory] = useState(Boolean(loan.historicalBefore) || loan.schedule.some(row => row.dueDate < today && !row.paidAt));
   const [before, setBefore] = useState(loan.historicalBefore && loan.historicalBefore <= today ? loan.historicalBefore : today);
-  const valid = loanDate(first) !== null && (!history || (loanDate(before) !== null && before <= today));
-  const preview = valid ? rescheduleMonthlyLoan(loan, first, today, history ? before : undefined) : loan;
+  const [monthlyDraft,setMonthlyDraft]=useState<string|null>(null);
+  const [remainingDraft,setRemainingDraft]=useState<string|null>(null);
+  const dateValid = loanDate(first) !== null && (!history || (loanDate(before) !== null && before <= today));
+  const dated = dateValid ? rescheduleMonthlyLoan(loan, first, today, history ? before : undefined) : loan;
+  const unpaid=dated.schedule.filter(row=>!row.paidAt);
+  const nextAmount=nextLoanInstallment(dated)?.amount;
+  const remaining=unpaid.reduce((sum,row)=>sum+Math.round(row.amount*100),0)/100;
+  const monthlyText=monthlyDraft??(nextAmount===undefined?"":String(nextAmount).replace(".",","));
+  const remainingText=remainingDraft??String(remaining).replace(".",",");
+  const monthly=parseLoanAmount(monthlyText), total=parseLoanAmount(remainingText);
+  const amountChanged=(monthlyDraft!==null&&(monthly===null||monthly!==nextAmount))||(remainingDraft!==null&&(total===null||total!==remaining));
+  const recalculated=amountChanged && monthly!==null && total!==null && dated!==loan ? recalculateRemainingLoan(dated,monthly,total,Array.from({length:MAX_GENERATED_INSTALLMENTS},(_,i)=>`preview-${i}`)):null;
+  const valid=dateValid&&dated!==loan&&(!amountChanged||recalculated!==null);
+  const preview=recalculated??dated;
   const past = preview.schedule.filter(row => row.historicalPaid).length;
   const actual = loan.schedule.filter(row => row.paidAt && !row.historicalPaid).length;
   const next = nextLoanInstallment(preview);
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!valid || !confirmed || preview === loan) return;
-    rescheduleLoan(loan.id, first, history ? before : undefined); onClose();
+    rescheduleLoan(loan.id, first, history ? before : undefined, amountChanged&&monthly!==null&&total!==null?{monthly,remaining:total}:undefined); onClose();
   };
-  return <Sheet open onClose={onClose}>
-    <form className="space-y-4 pb-1" onSubmit={submit}>
-      <h2 className="font-display text-[17px] font-semibold">Редактировать кредит</h2>
-      <p className="text-[13px] leading-relaxed text-muted">{loan.title} · Измените дату первого платежа. Остальные даты будут пересчитаны по месяцам, суммы и число взносов сохранятся.</p>
+  return <FullscreenForm label="Редактировать кредит" onHome={onClose} back>
+    <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3"><span className="w-10"/><h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">Редактировать кредит</h1><span className="w-10"/></header>
+    <form className="space-y-4 px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-2" onSubmit={submit}>
+      <p className="text-[13px] leading-relaxed text-muted">{loan.title} · Измените дату первого платежа. Даты пересчитываются по месяцам. При изменении суммы пересчитаются только неоплаченные взносы.</p>
       <LoanDateField label="Дата первого платежа" value={first} onChange={value=>{setFirst(value);setConfirmed(false);}} />
       <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={history} onChange={event=>{setHistory(event.target.checked);setConfirmed(false);}} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Прошлые взносы уже оплачены</label>
       {history && <div className="space-y-1"><LoanDateField label="Оплачено до даты (не включительно)" max={today} value={before} onChange={value=>{setBefore(value);setConfirmed(false);}}/><p className="text-xs text-muted">Будет отмечено ранее оплаченных: {past}. Выбранная дата и последующие не отмечаются автоматически.</p></div>}
-      {valid && preview !== loan && <div className="space-y-2 rounded-2xl bg-accent-soft p-3 text-sm"><p>Первый: <b>{dueLabel(preview.schedule[0].dueDate)}</b></p><p>Последний: <b>{dueLabel(preview.schedule.at(-1)!.dueDate)}</b></p><p>Следующий: <b>{next ? `${dueLabel(next.dueDate)} · ${formatMoney(next.amount)}` : "Все взносы отмечены"}</b></p></div>}
+      {unpaid.length>0&&<div className="space-y-3 rounded-[22px] border border-line bg-surface p-3.5">
+        <label className="block space-y-1.5"><span className="text-sm font-bold">Ежемесячный платёж, ₽</span><input aria-label="Ежемесячный платёж" inputMode="decimal" value={monthlyText} onChange={event=>{setMonthlyDraft(event.target.value);setConfirmed(false);}} className={loanField}/></label>
+        <label className="block space-y-1.5"><span className="text-sm font-bold">Оставшаяся сумма по графику, ₽</span><input aria-label="Оставшаяся сумма" inputMode="decimal" value={remainingText} onChange={event=>{setRemainingDraft(event.target.value);setConfirmed(false);}} className={loanField}/></label>
+        <p className="text-xs leading-relaxed text-muted">При изменении платежа или остатка количество оставшихся взносов рассчитается автоматически. Уже оплаченные суммы не изменятся.</p>
+        {amountChanged&&<button type="button" className={`w-full ${loanSecondary}`} onClick={()=>{setMonthlyDraft(null);setRemainingDraft(null);setConfirmed(false);}}>Отменить изменение сумм</button>}
+      </div>}
+      {!valid&&dateValid&&amountChanged&&<p role="alert" className="text-xs font-semibold text-expense">Проверьте суммы и график. Нельзя пересчитать график, если после неоплаченного взноса уже есть проведённая оплата.</p>}
+      {valid && preview !== loan && <div className="space-y-2 rounded-2xl bg-accent-soft p-3 text-sm"><p>Взносов осталось: <b>{preview.schedule.filter(row=>!row.paidAt).length}</b></p><p>Первый: <b>{dueLabel(preview.schedule[0].dueDate)}</b></p><p>Последний: <b>{dueLabel(preview.schedule.at(-1)!.dueDate)}</b></p><p>Следующий: <b>{next ? `${dueLabel(next.dueDate)} · ${formatMoney(next.amount)}` : "Все взносы отмечены"}</b></p></div>}
       <p className="text-xs leading-relaxed text-muted">{actual ? `Фактические оплаты (${actual}) и связанные расходы останутся прежними. ` : ""}История операций и баланс не изменятся.</p>
       <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl bg-surface2/55 p-3 text-sm font-semibold"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Подтверждаю новый график</label>
       <button type="submit" disabled={!valid || !confirmed || preview === loan} className={loanPrimary}><Check size={18}/>Сохранить кредит</button>
     </form>
-  </Sheet>;
+  </FullscreenForm>;
 }
 
 export function LoansScreen() {
@@ -308,14 +269,13 @@ export function LoansScreen() {
       )}
 
       {action?.kind === "new" && <LoanEditor mode="new" startWithPdf={action.pdf} onClose={dismiss} />}
-      {action?.kind === "skip" && activeLoan && installment && <LoanSkipSheet loan={activeLoan} installment={installment} onClose={dismiss} />}
       {action?.kind === "reschedule" && activeLoan && <LoanRescheduleSheet loan={activeLoan} onClose={dismiss} />}
       {action?.kind === "replace" && activeLoan && <LoanEditor mode="replace" loan={activeLoan} onClose={dismiss} />}
-      {(action?.kind === "pay" || action?.kind === "edit") && activeLoan && installment && (
-        <InstallmentSheet key={`${action.kind}:${installment.id}`} onClose={dismiss} loan={activeLoan} installment={installment} kind={action.kind} />
+      {action?.kind === "edit" && activeLoan && installment && (
+        <InstallmentSheet key={`${action.kind}:${installment.id}`} onClose={dismiss} loan={activeLoan} installment={installment} />
       )}
       {action?.kind === "close" && activeLoan && (
-        <Sheet open onClose={dismiss}>
+        <Sheet label="Закрытие кредита" open onClose={dismiss}>
           <div className="space-y-3 pb-1">
             <h2 className="font-display text-[17px] font-semibold">Закрыть «{activeLoan.title}»?</h2>
             <p className="text-sm leading-relaxed text-muted">

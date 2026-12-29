@@ -17,7 +17,7 @@ import type {
 import { monthKeyOf, toISODate } from "../utils/format";
 import { getFutureExpenses, getMonthFutureExpenses, totalFutureExpenses, recordFutureExpense, type FutureExpense } from "./futureExpenses";
 
-import { deferNextLoanPayment, markHistoricalLoanInstallments, normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recordLoanPayment, rescheduleMonthlyLoan, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
+import { deferNextLoanPayment, markHistoricalLoanInstallments, normalizeLoanSchedule, preserveLoanSchedule, reconcileLoanPayments, recalculateRemainingLoan, MAX_GENERATED_INSTALLMENTS, recordLoanPayment, rescheduleMonthlyLoan, updateLoanRow, updateTransactionWithLoanPayment } from "./loans";
 
 import { SAVINGS_CATEGORY_ID, isSavingsTransfer, summarizeTransactions, reservedForGoal, recordSavingsDeposit, returnSavings, correctSavingsDeposit, deleteSavingsDeposit } from "./savings";
 
@@ -676,9 +676,15 @@ export function useStore() {
     setData(prev => ({ ...prev, loans: prev.loans.map(loan => loan.id === loanId ? deferNextLoanPayment(loan, rowId, dueDate, now) : loan) }));
   }, []);
 
-  const rescheduleLoan = useCallback((loanId: string, firstDate: string, historicalBefore?: string) => {
+  const rescheduleLoan = useCallback((loanId: string, firstDate: string, historicalBefore?: string, amounts?: { monthly: number; remaining: number }) => {
     const today = toISODate(new Date());
-    setData(prev => ({ ...prev, loans: prev.loans.map(loan => loan.id === loanId ? rescheduleMonthlyLoan(loan, firstDate, today, historicalBefore) : loan) }));
+    const ids=amounts ? Array.from({length:MAX_GENERATED_INSTALLMENTS},()=>uuid()) : [];
+    setData(prev => ({ ...prev, loans: prev.loans.map(loan => {
+      if (loan.id!==loanId) return loan;
+      const dated=rescheduleMonthlyLoan(loan,firstDate,today,historicalBefore);
+      if(dated===loan||!amounts) return dated;
+      return recalculateRemainingLoan(dated,amounts.monthly,amounts.remaining,ids)??loan;
+    }) }));
   }, []);
 
   const editLoanInstallment = useCallback((loanId: string, rowId: string, row: LoanScheduleInput) => {

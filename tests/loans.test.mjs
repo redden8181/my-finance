@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getFutureExpenses, recordFutureExpense } from "../src/store/futureExpenses.ts";
-import { deferNextLoanPayment, markHistoricalLoanInstallments, normalizeLoanSchedule, parseLoanAmount, preserveLoanSchedule, rescheduleMonthlyLoan, reconcileLoanPayments, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "../src/store/loans.ts";
+import { deferNextLoanPayment, markHistoricalLoanInstallments, normalizeLoanSchedule, parseLoanAmount, preserveLoanSchedule, rescheduleMonthlyLoan, reconcileLoanPayments, recalculateRemainingLoan, recordLoanPayment, updateLoanRow, updateTransactionWithLoanPayment } from "../src/store/loans.ts";
 
 const loan = { id: "loan", title: "Автокредит", categoryId: "home", schedule: [
   { id: "dec", dueDate: "2026-12-10", amount: 15000 },
@@ -210,4 +210,19 @@ test("repeated deferral of final 31st payment returns to 31st after February",()
   assert.equal(feb.schedule[0].dueDate,"2027-02-28");
   const march=deferNextLoanPayment(feb,"only","2027-02-28",now);
   assert.equal(march.schedule[0].dueDate,"2027-03-31");assert.equal(march.schedule[0].amount,100);
+});
+
+
+test("editing monthly amount recalculates only unpaid tail and preserves recorded and historical payments",()=>{
+  const active={...loan,monthlyAnchorDay:31,schedule:[{id:"paid",dueDate:"2026-11-30",amount:100,paidAt:"2026-11-30T12:00:00Z",paidAmount:110},{id:"history",dueDate:"2026-12-31",amount:100,paidAt:"2026-12-31T12:00:00",historicalPaid:true},{id:"a",dueDate:"2027-02-28",amount:100},{id:"b",dueDate:"2027-03-31",amount:100},{id:"c",dueDate:"2027-04-30",amount:100}]};
+  const edited=recalculateRemainingLoan(active,80,300,["fresh"]);
+  assert.equal(edited.schedule[0],active.schedule[0]);assert.equal(edited.schedule[1],active.schedule[1]);
+  assert.deepEqual(edited.schedule.slice(2),[{id:"a",dueDate:"2027-02-28",amount:80},{id:"b",dueDate:"2027-03-31",amount:80},{id:"c",dueDate:"2027-04-30",amount:80},{id:"fresh",dueDate:"2027-05-31",amount:60}]);
+  assert.equal(edited.schedule.filter(row=>!row.paidAt).reduce((sum,row)=>sum+row.amount,0),300);
+  const shortened=recalculateRemainingLoan(active,200,300,[]);
+  assert.deepEqual(shortened.schedule.slice(2).map(row=>[row.id,row.dueDate,row.amount]),[["a","2027-02-28",200],["b","2027-03-31",100]]);
+  assert.equal(recalculateRemainingLoan(active,0,300,[]),null);
+  assert.equal(recalculateRemainingLoan(active,80,300,[]),null);
+  const laterPaid={...active,schedule:active.schedule.map(row=>row.id==="c"?{...row,paidAt:"2026-12-29T12:00:00Z"}:row)};
+  assert.equal(recalculateRemainingLoan(laterPaid,80,300,["extra"]),null);
 });

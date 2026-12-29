@@ -408,7 +408,7 @@ export function DebtsScreen({
       </div>
 
       {/* частичное погашение */}
-      <Sheet open={repayTarget !== null} onClose={() => setRepayTarget(null)}>
+      <Sheet label="Погашение долга" open={repayTarget !== null} onClose={() => setRepayTarget(null)}>
         {repayTarget && (
           <div className="animate-pop">
             <div className="text-center">

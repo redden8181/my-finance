@@ -292,7 +292,7 @@ export function HomeScreen({
             За последние 7 дней операций не было.
           </p>
         ) : (
-          <TransactionDayGroups groups={grouped} onEdit={onEdit} relative />
+          <TransactionDayGroups groups={grouped} onEdit={onEdit} relative compact />
         )}
         <button type="button" onClick={onOpenHistory}
           className="press mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-line/60 bg-surface/35 px-4 text-sm font-semibold text-muted">

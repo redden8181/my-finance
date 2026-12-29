@@ -9,7 +9,7 @@ import { Sheet } from "./Sheet";
 
 const dateLabel=(date: string)=>formatDateFull(`${date}T12:00:00`);
 
-export function LoanSkipSheet({loan,installment,onClose}:{loan: Loan; installment: LoanInstallment; onClose:()=>void}) {
+export function LoanSkipSheet({loan,installment,onClose,compact=false}:{loan: Loan; installment: LoanInstallment; onClose:()=>void;compact?:boolean}) {
   const {skipLoanPayment}=useAppStore();
   const submitted=useRef(false);
   const now=new Date();
@@ -17,7 +17,7 @@ export function LoanSkipSheet({loan,installment,onClose}:{loan: Loan; installmen
   const next=nextLoanInstallment(preview);
   const last=[...preview.schedule].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).at(-1);
   const canSubmit=preview!==loan;
-  return <Sheet open onClose={onClose}>
+  return <Sheet label="Пропуск платежа" compact={compact} open onClose={onClose}>
     <div className="space-y-4 pb-1">
       <h2 className="flex items-center gap-2 font-display text-[17px] font-semibold"><CalendarDays size={20}/>Пропустить платёж?</h2>
       <p className="text-[13px] leading-relaxed text-muted">{loan.title} · {dateLabel(installment.dueDate)} · {formatMoney(installment.amount)}</p>

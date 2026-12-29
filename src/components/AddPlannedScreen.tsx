@@ -27,8 +27,8 @@ function isoFromDays(days: number): string {
   return toISODate(d);
 }
 
-export function AddPlannedScreen({ onClose, onHome, initial }: {
-  onClose: () => void; onHome: () => void; initial?: { plan: PlannedExpense; cycle: string };
+export function AddPlannedScreen({ onClose, onHome, initial, defaultKind="once" }: {
+  onClose: () => void; onHome: () => void; defaultKind?: "once" | "goal"; initial?: { plan: PlannedExpense; cycle: string };
 }) {
   const { addPlannedExpense, updatePlannedExpense, addCategory, getCategoriesByType, transactions } = useAppStore();
 
@@ -36,7 +36,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
   const [title, setTitle] = useState(initial?.plan.title ?? "");
   const [categoryId, setCategoryId] = useState(initial?.plan.categoryId ?? "");
   const [kind, setKind] = useState<"once" | "monthly" | "goal">(
-    initial?.plan.repeat === "monthly" ? "monthly" : initial?.plan.goalSaved !== undefined ? "goal" : "once"
+    initial ? initial.plan.repeat === "monthly" ? "monthly" : initial.plan.goalSaved !== undefined ? "goal" : "once" : defaultKind
   );
   const reserved = initial ? reservedForGoal(transactions, initial.plan.id) : 0;
   const monthly = kind === "monthly";
@@ -121,7 +121,7 @@ export function AddPlannedScreen({ onClose, onHome, initial }: {
       <header className="flex shrink-0 items-center gap-3 px-5 pt-safe pb-3">
         <span className="w-10" aria-hidden="true" />
         <h1 className="flex-1 text-center font-display text-[13px] font-semibold tracking-[0.18em] uppercase">
-          {initial ? "Изменить трату" : "Будущая трата"}
+          {initial ? goal?"Изменить цель":"Изменить трату" : goal?"Новая цель":"Будущая трата"}
         </h1>
         <span className="w-10" />
       </header>

@@ -24,7 +24,6 @@ import {
 import { FullscreenForm } from "./FullscreenForm";
 import { NumberPad } from "./NumberPad";
 import { Sheet } from "./Sheet";
-import { LoansScreen } from "./LoansScreen";
 
 export function DebtsScreen({
   onClose,
@@ -35,7 +34,6 @@ export function DebtsScreen({
 }) {
   const { debts, transactions, addDebt, toggleDebtPaid, repayDebt, deleteDebt } = useAppStore();
 
-  const [section, setSection] = useState<"debts" | "loans">("debts");
   const [adding, setAdding] = useState(false);
   const [direction, setDirection] = useState<DebtDirection>("owed_to_me");
   const [name, setName] = useState("");
@@ -171,30 +169,8 @@ export function DebtsScreen({
         <span className="w-10" />
       </header>}
       <div className={embedded ? "pb-2" : "flex-1 overflow-y-auto px-5 pb-10 no-scrollbar"}>
-        <div
-          className="relative mb-4 grid grid-cols-2 rounded-full border border-line bg-surface p-1"
-          role="group"
-          aria-label="Долги и кредиты"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-accent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ transform: section === "loans" ? "translateX(100%)" : "translateX(0)" }}
-          />
-          {([["debts", "Долги"], ["loans", "Кредиты"]] as const).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={section === id}
-              onClick={() => setSection(id)}
-              className={`relative z-10 h-10 rounded-full text-sm font-bold transition-colors ${section === id ? "text-on-accent" : "text-muted"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {section === "loans" ? <LoansScreen /> : <div className="space-y-5">
+        {embedded && <h1 className="mb-4 font-display text-[25px] font-bold tracking-tight">Долги</h1>}
+        <div className="space-y-5">
         {/* summary */}
         <div className="grid animate-rise grid-cols-2 gap-2.5">
           <div className="rounded-[22px] border border-line bg-surface p-4">
@@ -428,7 +404,7 @@ export function DebtsScreen({
             </p>
           </div>
         )}
-        </div>}
+        </div>
       </div>
 
       {/* частичное погашение */}

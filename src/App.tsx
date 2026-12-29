@@ -6,20 +6,22 @@ import { AddPlannedScreen } from "./components/AddPlannedScreen";
 import { AddTransactionScreen } from "./components/AddTransactionScreen";
 import { AnalyticsScreen, type AnalyticsMode } from "./components/AnalyticsScreen";
 import { DebtsScreen } from "./components/DebtsScreen";
+import { SavingsScreen } from "./components/SavingsScreen";
+import { LoansScreen } from "./components/LoansScreen";
 import { PlansScreen } from "./components/PlansScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { accentTokens, readAccent, saveAccent } from "./utils/accent";
 import { EdgeActionButton, EdgeActionPositionProvider } from "./components/EdgeActionButton";
 
-type WalletScreen = "home" | "plans" | "debts" | "analytics" | "settings";
+type WalletScreen = "home" | "plans" | "savings" | "credits" | "debts" | "analytics" | "settings";
 type Overlay = null | "add" | "edit" | "planned";
 
 function AppShell() {
   const { settings, plannedExpenses } = useAppStore();
   const [accent, setAccent] = useState(readAccent);
   const [tab, setTab] = useState<WalletScreen>("home");
-  const [plansView, setPlansView] = useState<"month" | "all">("all");
+  const [newPlanKind,setNewPlanKind]=useState<"once"|"goal">("once");
   const [openAnalyticsHistory, setOpenAnalyticsHistory] = useState(false);
   const [analyticsMode, setAnalyticsMode] = useState<AnalyticsMode>("all");
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -53,15 +55,15 @@ function AppShell() {
 
   const openTab = (next: WalletScreen, showHistory = false, mode: AnalyticsMode = "all") => {
     if (next === tab) return;
-    if (next === "plans") setPlansView("all");
     setOpenAnalyticsHistory(showHistory);
     if (next === "analytics") setAnalyticsMode(mode);
     setTab(next);
     window.scrollTo(0, 0);
   };
 
-  const openPlans = (view: "month" | "all") => { setPlansView(view); setTab("plans"); window.scrollTo(0, 0); };
-  const openNewPlan = () => { setEditingPlan(null); setOverlay("planned"); };
+  const openPlans = () => openTab("plans");
+  const openNewPlan = () => { setNewPlanKind("once");setEditingPlan(null); setOverlay("planned"); };
+  const openNewGoal = () => { setNewPlanKind("goal");setEditingPlan(null);setOverlay("planned"); };
   const openEditPlan = (id: string, cycle: string) => {
     const plan = plannedExpenses.find(item => item.id === id);
     if (plan) { setEditingPlan({ plan, cycle }); setOverlay("planned"); }
@@ -143,13 +145,17 @@ function AppShell() {
             onEdit={openEdit}
             onOpenPlans={openPlans}
             onOpenDebts={() => openTab("debts")}
+            onOpenSavings={() => openTab("savings")}
+            onOpenCredits={() => openTab("credits")}
             onOpenHistory={() => openTab("analytics", true)}
             onOpenAnalytics={(mode) => openTab("analytics", false, mode)}
             onAddPlanned={openNewPlan}
             onEditPlanned={openEditPlan}
           />
         )}
-        {tab === "plans" && <PlansScreen initialView={plansView} onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
+        {tab === "plans" && <PlansScreen onAddPlanned={openNewPlan} onEditPlanned={openEditPlan} />}
+        {tab === "savings" && <SavingsScreen onAddGoal={openNewGoal} onEditPlanned={openEditPlan} />}
+        {tab === "credits" && <div className="space-y-4"><h1 className="font-display text-[25px] font-bold tracking-tight">Кредиты</h1><LoansScreen /></div>}
         {tab === "analytics" && (
           <AnalyticsScreen onEdit={openEdit} initialView={openAnalyticsHistory ? "history" : "overview"} initialMode={analyticsMode} />
         )}
@@ -173,7 +179,7 @@ function AppShell() {
         />
       )}
       {overlay === "planned" && (
-        <AddPlannedScreen onHome={returnHome} initial={editingPlan ?? undefined} onClose={() => {
+        <AddPlannedScreen defaultKind={newPlanKind} onHome={returnHome} initial={editingPlan ?? undefined} onClose={() => {
           setOverlay(null);
           setEditingPlan(null);
         }} />

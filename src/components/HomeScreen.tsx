@@ -6,6 +6,8 @@ import {
   Coins,
   HandCoins,
   History,
+  Landmark,
+  PiggyBank,
   Package,
   Plus,
   Target,
@@ -19,36 +21,39 @@ import {
   getMonthStats,
 } from "../store/useStore";
 import type { Transaction } from "../types";
-import { formatMoney, toISODate } from "../utils/format";
+import { formatMoney, formatDateShort, toISODate } from "../utils/format";
 import { currentWeekTransactions, groupTransactionsByDate } from "../store/transactionHistory";
 import { NOTICE_DAYS, totalFutureExpenses } from "../store/futureExpenses";
 import { FutureExpenseCard } from "./FutureExpenseCard";
 import { TransactionDayGroups } from "./TransactionDayGroups";
 
-function OverviewTile({ label, amount, kind, onClick, wide = false }: {
+function OverviewTile({ label, amount, kind, onClick, wide = false, emptyLabel, detail, progress }: {
   label: string;
   amount: number;
-  kind: "plan" | "incoming" | "outgoing" | "neutral";
+  kind: "plan" | "incoming" | "outgoing" | "neutral" | "savings" | "credit";
+  emptyLabel?: string;
+  detail?: string;
+  progress?: number;
   wide?: boolean;
   onClick: () => void;
 }) {
-  const active = kind === "plan" || amount > 0;
-  const tone = kind === "plan" ? "var(--accent-ink)" : kind === "incoming" ? "var(--income)" : kind === "outgoing" ? "var(--expense)" : "var(--muted)";
+  const active = kind === "plan" || kind === "savings" && !emptyLabel || kind === "credit" && !emptyLabel || amount > 0;
+  const tone = kind === "plan" || kind === "savings" ? "var(--accent-ink)" : kind === "credit" ? "#759be0" : kind === "incoming" ? "var(--income)" : kind === "outgoing" ? "var(--expense)" : "var(--muted)";
   const color = active ? tone : "var(--muted)";
   const formatted = formatMoney(amount);
   const amountClass = formatted.length > 13 ? "text-[10px]" : formatted.length > 10 ? "text-[12px]" : "text-[clamp(13px,3.8vw,16px)]";
-  const fill = kind === "plan" ? "var(--accent)" : tone;
+  const fill = kind === "plan" || kind === "savings" ? "var(--accent)" : tone;
   const background = active
-    ? `radial-gradient(135% 120% at ${kind === "incoming" ? "0%" : "100%"} 10%, color-mix(in srgb, ${fill} ${kind === "plan" ? 11 : 17}%, transparent) 0%, transparent 76%)`
+    ? `radial-gradient(135% 120% at ${kind === "incoming" ? "0%" : "100%"} 10%, color-mix(in srgb, ${fill} ${kind === "plan" || kind === "savings" ? 11 : 17}%, transparent) 0%, transparent 76%)`
     : undefined;
 
   return (
     <button type="button" aria-label={kind === "neutral" ? "Нет долгов" : label} onClick={onClick}
       data-overview-tile={kind} data-active={active}
-      className={`press relative isolate flex min-w-0 flex-col justify-end gap-1.5 overflow-hidden rounded-[20px] border border-line bg-surface p-2.5 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
+      className={`press relative isolate flex min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-[18px] border border-line bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent ${wide ? "col-span-2" : ""}`}
       style={{ backgroundImage: background }}>
       <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-[96%] aspect-square opacity-[0.12]" style={{ color }}>
-        {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : <>
+        {kind === "plan" ? <Target className="h-full w-full" strokeWidth={1.7} /> : kind === "savings" ? <PiggyBank className="h-full w-full" strokeWidth={1.6}/> : kind === "credit" ? <Landmark className="h-full w-full" strokeWidth={1.6}/> : <>
           <HandCoins aria-hidden="true" className="absolute -bottom-1 right-0 h-[88%] w-[88%]" strokeWidth={1.6}>
             <g fill="currentColor" stroke="none" fontSize="4.3" fontWeight="700" fontFamily="system-ui, sans-serif" textAnchor="middle">
               <text x="6" y="6.5">₽</text>
@@ -60,13 +65,14 @@ function OverviewTile({ label, amount, kind, onClick, wide = false }: {
             : kind === "outgoing" ? <ArrowUpRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} /> : null}
         </>}
       </span>
-      <span className="relative flex min-h-[2.35em] items-end text-[clamp(11px,3.25vw,13px)] font-semibold leading-tight text-muted">{label}</span>
-      {kind === "neutral" ? (
-        <span className="relative min-w-0 text-[clamp(11px,3.25vw,13px)] font-medium leading-tight text-muted">Нет долгов</span>
+      <span className="relative flex flex-wrap items-baseline gap-x-1 text-[clamp(10px,3.1vw,12px)] font-semibold leading-tight text-muted">{label}{detail && <span className="text-[9px] font-medium">{detail}</span>}</span>
+      {kind === "neutral" || emptyLabel ? (
+        <span className="relative min-w-0 text-[clamp(11px,3.25vw,13px)] font-medium leading-tight text-muted">{emptyLabel || "Нет долгов"}</span>
       ) : (
         <span className={`relative min-w-0 font-display font-bold leading-tight tabular-nums [overflow-wrap:anywhere] ${amountClass}`}
-          style={{ color: kind === "plan" ? "var(--ink)" : color }}>{formatted}</span>
+          style={{ color: kind === "plan" || kind === "credit" ? "var(--ink)" : color }}>{formatted}</span>
       )}
+      {progress!==undefined && <span aria-hidden className="relative h-0.5 w-full rounded-full bg-surface2"><span className="block h-full rounded-full bg-accent" style={{width:`${progress*100}%`}}/></span>}
     </button>
   );
 }
@@ -75,21 +81,30 @@ export function HomeScreen({
   onEdit,
   onOpenPlans,
   onOpenDebts,
+  onOpenSavings,
+  onOpenCredits,
   onOpenHistory,
   onOpenAnalytics,
   onAddPlanned,
   onEditPlanned,
 }: {
   onEdit: (tx: Transaction) => void;
-  onOpenPlans: (view: "month" | "all") => void;
+  onOpenPlans: () => void;
+  onOpenSavings: () => void;
+  onOpenCredits: () => void;
   onOpenDebts: () => void;
   onOpenHistory: () => void;
   onOpenAnalytics: (mode: "all" | "income" | "expense") => void;
   onAddPlanned: () => void;
   onEditPlanned: (id: string, cycle: string) => void;
 }) {
-  const { transactions, balance, futureExpenses, monthFutureExpenses, debts } = useAppStore();
-  const monthPlannedTotal = totalFutureExpenses(monthFutureExpenses);
+  const { transactions, balance, futureExpenses, monthFutureExpenses, debts, loans } = useAppStore();
+  const monthPlannedTotal = totalFutureExpenses(monthFutureExpenses.filter(item=>item.goalSaved===undefined));
+  const goals=futureExpenses.filter(item=>item.goalSaved!==undefined);
+  const savingsTotal=goals.reduce((sum,g)=>sum+Math.round((g.goalSaved??0)*100),0)/100;
+  const targetTotal=totalFutureExpenses(goals);
+  const nextCredit=futureExpenses.find(item=>item.source==="loan");
+  const openCredits=loans.some(l=>!l.closedAt);
   const upcoming = futureExpenses.filter(item => item.daysUntil <= NOTICE_DAYS && item.goalSaved === undefined);
   const preview = upcoming.slice(0, 3);
   const debtTotals = useMemo(() => {
@@ -221,14 +236,20 @@ export function HomeScreen({
         </button>
       </section>
 
+      <div className="space-y-2">
       <section aria-label="Планы и долги" data-layout={noDebts ? "empty" : hasBothDebts ? "both" : "one"}
         className={`animate-rise grid gap-2 ${noDebts || hasBothDebts ? "grid-cols-3" : "grid-cols-2"}`}
-        style={{ animationDelay: delay(), gridAutoRows: "minmax(clamp(88px, calc((min(100vw, 430px) - 3.5rem) / 3), 125px), auto)" }}>
-        <OverviewTile label="Планы на месяц" amount={monthPlannedTotal} kind="plan" wide={noDebts} onClick={() => onOpenPlans("month")} />
+        style={{ animationDelay: delay(), gridAutoRows: "minmax(70px, auto)" }}>
+        <OverviewTile label="Планы на месяц" amount={monthPlannedTotal} kind="plan" wide={noDebts} onClick={onOpenPlans} />
         {hasIncoming && <OverviewTile label="Мне должны" amount={debtTotals.owedToMe} kind="incoming" onClick={onOpenDebts} />}
         {hasOutgoing && <OverviewTile label="Я должен" amount={debtTotals.iOwe} kind="outgoing" onClick={onOpenDebts} />}
         {noDebts && <OverviewTile label="Долги" amount={0} kind="neutral" onClick={onOpenDebts} />}
       </section>
+      <section aria-label="Накопления и кредиты" className="grid grid-cols-2 gap-2" style={{gridAutoRows:"minmax(70px, auto)"}}>
+        <OverviewTile label="Накопления" amount={savingsTotal} kind="savings" emptyLabel={goals.length===0?"Нет целей":undefined} progress={targetTotal>0?Math.min(1,savingsTotal/targetTotal):undefined} onClick={onOpenSavings}/>
+        <OverviewTile label="Кредиты" amount={nextCredit?.amount??0} kind="credit" detail={nextCredit?formatDateShort(nextCredit.dueDate.toISOString()):undefined} emptyLabel={nextCredit?undefined:openCredits?"Нет взносов":"Нет кредитов"} onClick={onOpenCredits}/>
+      </section>
+      </div>
 
       <section id="future-expenses-list" className="animate-rise" style={{ animationDelay: delay() }}>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">

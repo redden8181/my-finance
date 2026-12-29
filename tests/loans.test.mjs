@@ -226,3 +226,25 @@ test("editing monthly amount recalculates only unpaid tail and preserves recorde
   const laterPaid={...active,schedule:active.schedule.map(row=>row.id==="c"?{...row,paidAt:"2026-12-29T12:00:00Z"}:row)};
   assert.equal(recalculateRemainingLoan(laterPaid,80,300,["extra"]),null);
 });
+
+test("reimport restores missing prefix, keeps actual payment identity and future, and is idempotent",()=>{
+  const existing={...loan,schedule:[
+    {id:"recorded",dueDate:"2026-11-10",amount:15000,paidAt:"2026-11-10T12:00:00Z",paidAmount:15100},
+    {id:"overdue",dueDate:"2026-12-10",amount:15000},
+    {id:"jan",dueDate:"2027-01-10",amount:15000},
+  ]};
+  const pdf=[{dueDate:"2026-09-10",amount:15000},{dueDate:"2026-10-10",amount:15000},{dueDate:"2026-11-10",amount:1},{dueDate:"2026-12-10",amount:1},{dueDate:"2027-01-10",amount:15000}];
+  const updated=preserveLoanSchedule(existing,pdf,"2026-12-29",["sept","oct","unused"],{beforeDate:"2026-12-29"});
+  assert.equal(updated.schedule.length,5);
+  assert.equal(updated.schedule.filter(row=>row.paidAt).length,3);
+  assert.deepEqual(updated.schedule.slice(2),existing.schedule);
+  assert.ok(updated.schedule.slice(0,2).every(row=>row.historicalPaid&&row.paidAmount===undefined));
+  assert.deepEqual(preserveLoanSchedule(updated,pdf,"2026-12-29",["x","y","z"],{beforeDate:"2026-12-29"}).schedule,updated.schedule);
+});
+
+test("prefix-only import preserves existing future and today remains unpaid",()=>{
+  const existing={...loan,schedule:[{id:"jan",dueDate:"2027-01-10",amount:15000}]};
+  const updated=preserveLoanSchedule(existing,[{dueDate:"2026-11-10",amount:15000},{dueDate:"2026-12-10",amount:15000}],"2026-12-10",["nov","dec"],{beforeDate:"2026-12-10"});
+  assert.deepEqual(updated.schedule.map(row=>[row.id,Boolean(row.paidAt)]),[["nov",true],["dec",false],["jan",false]]);
+  assert.equal(preserveLoanSchedule(existing,[{dueDate:"2026-11-10",amount:15000}],"2026-12-10",["nov"],{}).schedule[0].paidAt,undefined);
+});

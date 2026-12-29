@@ -160,18 +160,32 @@ export function nextLoanInstallment(loan: Loan): LoanInstallment | undefined {
   return loan.closedAt ? undefined : sortRows(loan.schedule).find((row) => !row.paidAt);
 }
 
-export function preserveLoanSchedule(loan: Loan, rows: LoanScheduleInput[], today: string, ids: string[]): Loan {
+/** Restore only the missing prefix of an existing loan. Dates inside its saved
+ * period may have been deliberately moved or skipped, so never guess them. */
+export function canRestoreLoanHistoryDate(loan: Loan, dueDate:string, today:string):boolean {
+  const first=sortRows(loan.schedule)[0]?.dueDate;
+  return Boolean(first && dueDate<first && dueDate<=today && loanDate(dueDate));
+}
+
+export function preserveLoanSchedule(loan: Loan, rows: LoanScheduleInput[], today: string, ids: string[], history?: { beforeDate?: string }): Loan {
   if (loan.closedAt) return loan;
   const normalized = normalizeLoanSchedule(rows);
-  if (!normalized) return loan;
+  if (!normalized || (history?.beforeDate && (!loanDate(history.beforeDate)||history.beforeDate>today))) return loan;
   const existing = new Map(loan.schedule.map((row) => [row.dueDate, row]));
   const locked = loan.schedule.filter((row) => row.paidAt || row.dueDate <= today);
   const lockedDates = new Set(locked.map((row) => row.dueDate));
+  const prefix=history ? normalized.filter(row=>canRestoreLoanHistoryDate(loan,row.dueDate,today)) : [];
   const next = normalized.filter((row) => row.dueDate > today && !lockedDates.has(row.dueDate));
-  if (next.length === 0) return loan;
+  if (next.length === 0 && prefix.length===0) return loan;
+  const freshPrefix=prefix.map((row,i)=>({...row,id:ids[i]}));
+  const restored=history?.beforeDate ? markHistoricalLoanInstallments(freshPrefix,history.beforeDate,today) : freshPrefix;
+  const future=next.length ? next.map((row,i)=>({...row,id:existing.get(row.dueDate)?.id??ids[prefix.length+i]})) : loan.schedule.filter(row=>!row.paidAt&&row.dueDate>today);
+  const schedule=sortRows([...restored,...locked,...future]);
+  if(schedule.some(row=>!row.id)||new Set(schedule.map(row=>row.id)).size!==schedule.length)return loan;
   return {
     ...loan,
-    schedule: sortRows([...locked, ...next.map((row, i) => ({ ...row, id: existing.get(row.dueDate)?.id ?? ids[i] }))]),
+    ...(history?.beforeDate && prefix.length ? {historicalBefore:history.beforeDate} : {}),
+    schedule,
   };
 }
 

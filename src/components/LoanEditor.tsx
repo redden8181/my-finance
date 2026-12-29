@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { CalendarDays, Check, FileUp, LoaderCircle, Plus, Trash2, Calculator } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
-import { loanDate, parseLoanAmount, generateMonthlyLoanSchedule, MAX_GENERATED_INSTALLMENTS } from "../store/loans";
+import { canRestoreLoanHistoryDate, loanDate, parseLoanAmount, generateMonthlyLoanSchedule, MAX_GENERATED_INSTALLMENTS } from "../store/loans";
 import type { Loan, LoanScheduleInput } from "../types";
 import { formatMoney, toISODate } from "../utils/format";
 import { LOAN_PDF_DATES_ONLY, loanScheduleDraftFromPdf, readLoanPdf, type LoanPdfPreview } from "../utils/loanPdf";
@@ -71,7 +71,7 @@ export function LoanEditor({
   const [selectedColumn, setSelectedColumn] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingError, setLoadingError] = useState("");
-  const [initialPastRows, setInitialPastRows] = useState<PdfDraftRow[]>([]);
+  const [restorePdfHistory, setRestorePdfHistory] = useState(false);
   const [ignoredRows, setIgnoredRows] = useState(0);
   const generatorAvailable = mode === "new" && !startWithPdf;
   const [scheduleMode,setScheduleMode]=useState<"auto"|"rows">(generatorAvailable?"auto":"rows");
@@ -90,7 +90,7 @@ export function LoanEditor({
   const openGeneratedRows=()=>{
     if(!autoSchedule)return;
     setRows(asDraftRows(autoSchedule,()=>nextRowKey.current++));
-    setInitialPastRows([]);setIgnoredRows(0);
+    setRestorePdfHistory(false);setIgnoredRows(0);
     setScheduleMode("rows");
   };
 
@@ -103,21 +103,21 @@ export function LoanEditor({
   ].filter((entry) => !loans.some((existing) => existing.linkedSource?.source === entry.source && existing.linkedSource.id === entry.id));
   const linked = legacy.find((entry) => `${entry.source}:${entry.id}` === linkValue);
   const blockedReplacementDates = useMemo(() => new Set(
-    loan?.schedule.filter((item) => item.paidAt).map((item) => item.dueDate) ?? [],
-  ), [loan]);
+    loan?.schedule.filter((item) => item.paidAt||item.dueDate<=today).map((item) => item.dueDate) ?? [],
+  ), [loan,today]);
 
   const parsedRows = useMemo(() => {
     return rows.map((row) => {
       const amount = parseLoanAmount(row.amount);
       const valid = loanDate(row.dueDate) !== null && amount !== null
-        && (mode !== "replace" || (row.dueDate > today && !blockedReplacementDates.has(row.dueDate)));
+        && (mode !== "replace" || ((row.dueDate > today && !blockedReplacementDates.has(row.dueDate)) || (restorePdfHistory && loan && canRestoreLoanHistoryDate(loan,row.dueDate,today))));
       return valid ? { dueDate: row.dueDate, amount } : null;
     });
-  }, [rows, mode, today, blockedReplacementDates]);
+  }, [rows, mode, today, blockedReplacementDates,restorePdfHistory,loan]);
   const duplicateRows = new Set(rows.map((row) => row.dueDate)).size < rows.length;
   const draftReady=autoMode ? autoSchedule!==null : rows.length > 0 && parsedRows.every((row) => row !== null) && !duplicateRows;
   const newRows = autoMode ? autoSchedule ?? [] : parsedRows.filter((row): row is LoanScheduleInput => row !== null);
-  const hasHistorical = mode === "new" && newRows.some(row => row.dueDate < today);
+  const hasHistorical = (mode === "new" || restorePdfHistory) && newRows.some(row => row.dueDate < today);
   const historicalValid = !hasHistorical || !historicalPaid || (loanDate(historicalBefore) !== null && historicalBefore <= today);
   const countHistorical = hasHistorical && historicalPaid ? newRows.filter(row => row.dueDate < historicalBefore).length : 0;
   const canSave = !loading && !preview && draftReady && historicalValid
@@ -142,8 +142,6 @@ export function LoanEditor({
     setLoadingError("");
     setPreview(null);
     setSelectedColumn("");
-    setInitialPastRows([]);
-    setIgnoredRows(0);
     try {
       const result = await readLoanPdf(file);
       if (latestImport.current !== requestId) return;
@@ -161,16 +159,23 @@ export function LoanEditor({
     if (!preview || !selectedColumn) return;
     try {
       const imported = loanScheduleDraftFromPdf(preview, selectedColumn);
-      const upcoming = imported.filter((item) => (mode === "replace" ? item.dueDate > today : item.dueDate >= today)
-        && !blockedReplacementDates.has(item.dueDate));
-      if (mode === "replace" && upcoming.length === 0) {
-        setLoadingError("В выбранном столбце нет новых строк после сегодняшней даты. Текущий черновик сохранён.");
+      const eligible = mode === "new" ? imported : imported.filter(item =>
+        (item.dueDate>today && !blockedReplacementDates.has(item.dueDate)) ||
+        Boolean(loan && canRestoreLoanHistoryDate(loan,item.dueDate,today)));
+      if (mode === "replace" && eligible.length === 0) {
+        setLoadingError("В PDF нет отсутствующих ранних или новых будущих взносов. Текущий график сохранён.");
         return;
       }
-      setRows(asDraftRows(upcoming, () => nextRowKey.current++));
+      const history=mode==="replace" && eligible.some(item=>item.dueDate<=today);
+      const future=eligible.some(item=>item.dueDate>today);
+      // A PDF that contains only the missing past must not erase the existing future.
+      const draft=history&&!future ? [...eligible,...(loan?.schedule??[]).filter(item=>!item.paidAt&&item.dueDate>today)] : eligible;
+      setRows(asDraftRows(draft, () => nextRowKey.current++));
       setScheduleMode("rows");
-      setInitialPastRows(mode === "new" ? imported.filter((item) => item.dueDate < today) : []);
-      setIgnoredRows(imported.length - upcoming.length);
+      setRestorePdfHistory(history);
+      setHistoricalPaid(true);
+      setHistoricalBefore(today);
+      setIgnoredRows(imported.length - eligible.length);
       setLoadingError("");
       setPreview(null);
     } catch (error) {
@@ -191,7 +196,7 @@ export function LoanEditor({
       const linkedSource: LinkedSource | undefined = linked && { source: linked.source, id: linked.id };
       addLoan({ title: title.trim(), categoryId, schedule, linkedSource, historicalBefore: hasHistorical && historicalPaid ? historicalBefore : undefined });
     } else if (loan) {
-      replaceLoanSchedule(loan.id, schedule);
+      replaceLoanSchedule(loan.id, schedule, restorePdfHistory ? {beforeDate:hasHistorical && historicalPaid ? historicalBefore : undefined} : undefined);
     }
     closeEditor();
   };
@@ -250,7 +255,7 @@ export function LoanEditor({
         <header className="pt-1">
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
             {mode === "replace"
-              ? `${loan?.title || ""}. Меняются только будущие платежи. История, просроченные взносы и платёж на сегодня сохранятся.`
+              ? `${loan?.title || ""}. PDF может восстановить отсутствующие ранние взносы и обновить будущий график. Уже записанные платежи, просрочки и существующий взнос на сегодня сохранятся.`
               : "Добавьте график банка. В баланс попадут только платежи, которые вы запишете."}
           </p>
         </header>
@@ -312,28 +317,25 @@ export function LoanEditor({
         </div>}
         {!showPdfFirst && pdfPanel}
 
+        {hasHistorical && <section className="space-y-2 rounded-[22px] border border-line bg-surface2/35 p-3">
+          <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={historicalPaid} onChange={event=>setHistoricalPaid(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Прошлые взносы уже оплачены</label>
+          {historicalPaid && <>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold">Считать оплаченными до даты (не включительно)</span><LoanDateInput aria-label="Считать оплаченными до даты" value={historicalBefore} max={today} onChange={event=>setHistoricalBefore(event.target.value)}/></label>
+            <p className="text-xs leading-relaxed text-muted">Взносов до этой даты, которые будут отмечены: {countHistorical}. Взнос в выбранный день и будущие останутся неоплаченными. Баланс и история расходов не изменятся.</p>
+          </>}
+        </section>}
         {!autoMode && <div className="space-y-2">
           <h3 className="px-1 text-sm font-bold">График платежей</h3>
           {mode === "replace" && (
             <p className="px-1 text-xs leading-relaxed text-muted">
-              После подтверждения все будущие неоплаченные строки будут заменены на те, что показаны ниже.
+              Будущие неоплаченные строки будут обновлены. Отсутствующие взносы до первой сохранённой даты добавятся; уже существующие прошлые взносы не меняются.
             </p>
           )}
           {rows.length === 0 && <p className="px-1 text-xs text-muted">Заполните дату и сумму каждого взноса или возьмите их из PDF.</p>}
           {ignoredRows > 0 && (
             <p className="rounded-xl bg-surface2/55 p-2.5 text-xs leading-relaxed text-muted">
-              {mode === "replace"
-                ? `Пропущено строк за сегодня, прошедшие или уже оплаченные даты: ${ignoredRows}.`
-                : `Прошедших строк из PDF не добавлено: ${ignoredRows}. Их оплата не будет записана автоматически.`}
+              Уже сохранённые или пересекающиеся с имеющимся прошлым графиком даты не изменены: {ignoredRows}.
             </p>
-          )}
-          {initialPastRows.length > 0 && (
-            <button type="button" className={`w-full ${loanSecondary}`} onClick={() => {
-              const keys = new Set(rows.map((row) => row.dueDate));
-              setRows([...asDraftRows(initialPastRows.filter((row) => !keys.has(row.dueDate)), () => nextRowKey.current++), ...rows]);
-              setInitialPastRows([]);
-              setIgnoredRows(0);
-            }}>Добавить прошедшие даты как неоплаченные</button>
           )}
           {rows.map((row, index) => (
             <div key={row.key} className="min-w-0 space-y-2.5 rounded-[19px] border border-line bg-surface px-3 py-2.5">
@@ -349,7 +351,7 @@ export function LoanEditor({
               <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <label className="block min-w-0 space-y-1">
                   <span className="block text-xs font-medium text-muted">Дата</span>
-                  <LoanDateInput aria-label={`Дата платежа ${index + 1}`} value={row.dueDate} min={mode === "replace" ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} />
+                  <LoanDateInput aria-label={`Дата платежа ${index + 1}`} value={row.dueDate} min={mode === "replace" && !restorePdfHistory ? today : undefined} onChange={(event) => updateRow(row.key, { dueDate: event.target.value })} />
                 </label>
                 <label className="block min-w-0 space-y-1">
                   <span className="block text-xs font-medium text-muted">Сумма, ₽</span>
@@ -360,7 +362,7 @@ export function LoanEditor({
           ))}
           {duplicateRows && <p className="text-xs font-semibold text-expense">Одна дата встречается дважды. Проверьте столбец или объедините суммы за одну дату.</p>}
           {rows.length > 0 && !duplicateRows && parsedRows.some((row) => row === null) && (
-            <p className="text-xs text-muted">{mode === "replace" ? "Заполните суммы и проверьте даты. Для обновления выбирайте будущие неоплаченные даты." : "Заполните пустые суммы и проверьте даты перед сохранением."}</p>
+            <p className="text-xs text-muted">{mode === "replace" ? "Заполните суммы и проверьте даты: допускаются будущие взносы и восстановление отсутствующих ранних дат из PDF." : "Заполните пустые суммы и проверьте даты перед сохранением."}</p>
           )}
           <button type="button" onClick={() => setRows((current) => [...current, { key: nextRowKey.current++, dueDate: "", amount: "" }])} className={`w-full ${loanSecondary}`}>
             <Plus size={16} aria-hidden="true" /> Добавить строку
@@ -372,13 +374,6 @@ export function LoanEditor({
             Проверьте график: {rows.length} · {formatMoney(parsedRows.reduce((total, row) => total + (row?.amount ?? 0), 0))}
           </p>
         )}
-        {hasHistorical && <section className="space-y-2 rounded-[22px] border border-line bg-surface2/35 p-3">
-          <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={historicalPaid} onChange={event=>setHistoricalPaid(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent"/>Прошлые взносы уже оплачены</label>
-          {historicalPaid && <>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold">Считать оплаченными до даты (не включительно)</span><LoanDateInput aria-label="Считать оплаченными до даты" value={historicalBefore} max={today} onChange={event=>setHistoricalBefore(event.target.value)}/></label>
-            <p className="text-xs leading-relaxed text-muted">Взносов до этой даты, которые будут отмечены: {countHistorical}. Взнос в выбранный день и будущие останутся неоплаченными. Баланс и история расходов не изменятся.</p>
-          </>}
-        </section>}
         <button type="submit" disabled={!canSave} className={loanPrimary}>
           <Check size={18} aria-hidden="true" /> {mode === "replace" ? "Подтвердить новый график" : "Сохранить кредит"}
         </button>

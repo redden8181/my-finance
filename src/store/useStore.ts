@@ -665,10 +665,10 @@ export function useStore() {
     setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId && !loan.closedAt ? { ...loan, closedAt } : loan) }));
   }, []);
 
-  const replaceLoanSchedule = useCallback((loanId: string, schedule: LoanScheduleInput[]) => {
+  const replaceLoanSchedule = useCallback((loanId: string, schedule: LoanScheduleInput[], history?: {beforeDate?:string}) => {
     const today = toISODate(new Date());
     const ids = schedule.map(() => uuid());
-    setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId ? preserveLoanSchedule(loan, schedule, today, ids) : loan) }));
+    setData((prev) => ({ ...prev, loans: prev.loans.map((loan) => loan.id === loanId ? preserveLoanSchedule(loan, schedule, today, ids, history) : loan) }));
   }, []);
 
   const skipLoanPayment = useCallback((loanId: string, rowId: string, dueDate: string) => {

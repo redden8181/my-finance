@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { compactSheetKeyboardInset } from "../utils/compactSheetViewport";
+import { useVisibleViewport } from "./useVisibleViewport";
 import { registerWalletOverlay, isTopWalletOverlay } from "./walletOverlay";
 
 const CLOSE_ANIM_MS = 220;
@@ -20,20 +20,7 @@ export function CompactSheet({
   children: ReactNode;
   label?: string;
 }) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{
-    const panel=viewportRef.current;
-    if(!open||!panel)return;
-    const vv=window.visualViewport;
-    const fit=()=>{
-      const focused=document.activeElement;
-      const editing=focused instanceof HTMLElement && panel.contains(focused) && (focused.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,[contenteditable=true]"));
-      const inset=vv?compactSheetKeyboardInset(window.innerHeight,vv.height,vv.offsetTop,editing):0;
-      panel.style.setProperty("--wallet-compact-keyboard-inset",`${inset}px`);
-    };
-    fit();vv?.addEventListener("resize",fit);vv?.addEventListener("scroll",fit);window.addEventListener("resize",fit);panel.addEventListener("focusin",fit);panel.addEventListener("focusout",fit);
-    return ()=>{vv?.removeEventListener("resize",fit);vv?.removeEventListener("scroll",fit);window.removeEventListener("resize",fit);panel.removeEventListener("focusin",fit);panel.removeEventListener("focusout",fit);};
-  },[open]);
+  const viewportRef = useVisibleViewport(open);
   useLayoutEffect(()=>{const panel=viewportRef.current;if(!open||!panel)return;return registerWalletOverlay(panel,"compact");},[open,viewportRef]);
   const [entered, setEntered] = useState(false);
   const [dragY, setDragY] = useState(0);
@@ -128,7 +115,7 @@ export function CompactSheet({
   const scrimOpacity = entered && !closing ? 1 - progress * 0.75 : 0;
 
   return createPortal(
-    <div ref={viewportRef} className="fixed inset-0 z-[100] overflow-hidden overscroll-contain wallet-compact-overlay" role="dialog" aria-modal="true" aria-label={label}>
+    <div ref={viewportRef} className="wallet-visible-viewport fixed inset-x-0 z-[100] touch-pan-y overflow-hidden overscroll-x-none wallet-compact-overlay" role="dialog" aria-modal="true" aria-label={label}>
       <div
         className="absolute inset-0 touch-none backdrop-blur-[3px]"
         style={{
@@ -139,10 +126,9 @@ export function CompactSheet({
         onClick={requestClose}
       />
       <div
-        className="absolute inset-x-0 mx-auto w-full max-w-[430px]"
+        className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-[430px]"
         data-wallet-compact-panel
         style={{
-          bottom: "var(--wallet-compact-keyboard-inset, 0px)",
           transform: `translate3d(0, ${panelOffset}, 0)`,
           WebkitTransform: `translate3d(0, ${panelOffset}, 0)`,
           transition: dragging

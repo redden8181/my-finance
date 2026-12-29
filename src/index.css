@@ -201,9 +201,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   max-height: 88vh;
   max-height: calc(var(--wallet-visible-height, 100dvh) * 0.88);
 }
-.wallet-compact-overlay .wallet-sheet-panel {
-  max-height: calc((100dvh - var(--wallet-compact-keyboard-inset, 0px)) * 0.88);
-}
 
 
 /* Full-screen forms are regular screen transitions, not bottom sheets.
@@ -219,8 +216,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* iOS can expose the area below VisualViewport through its translucent keyboard.
    Keep the underlying app laid out (and its scroll position) but never paint it. */
-html[data-wallet-overlay-active],
-html[data-wallet-overlay-active] body {
+html[data-wallet-fullscreen-active],
+html[data-wallet-fullscreen-active] body {
   overflow: hidden;
   overscroll-behavior: none;
 }

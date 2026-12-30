@@ -23,19 +23,3 @@ test("default mode keeps exact legacy colors and untouched semantic tokens",()=>
  assert.equal(a["--bg"],"#eceee8");assert.equal(a["--accent"],"#a8d900");assert.equal(b["--bg"],"#0b0c10");assert.equal(b["--accent"],"#d3ff4d");
  assert.ok(!("--income" in a)&&!("--expense" in b));
 });
-
-test("silk theme picks purple by default and preserves selected colors with safe contrast",async()=>{
- const {silkAccentTokens}=await import("../src/utils/accent.ts");
- for(const dark of [true,false]){
-  const def=silkAccentTokens(null,dark);
-  assert.equal(def["--chosen-accent"],dark?"#9a84f4":"#7158cb");
-  for(const c of ["#000000","#ffffff","#ff0000","#00ff00","#0000ff","#d77722","#7158cb"]){
-   const t=silkAccentTokens(c,dark);
-   assert.equal(t["--chosen-accent"],c);
-   assert.ok(contrast(t["--accent"],t["--surface"])>=4.5);
-   assert.ok(contrast(t["--accent"],t["--on-accent"])>=4.5);
-   assert.ok(!("--income" in t)&&!("--expense" in t));
-   assert.match(t["--silk-hue-shift"],/^-?\d+deg$/);
-  }
- }
-});

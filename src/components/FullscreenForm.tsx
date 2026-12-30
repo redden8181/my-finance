@@ -30,7 +30,7 @@ export function FullscreenForm({ children, label, onHome, back = false }: { chil
         aria-label={label}
         className="wallet-visible-viewport wallet-fullscreen fixed inset-x-0 z-[60] mx-auto w-full max-w-[430px] touch-pan-y overflow-hidden overscroll-contain bg-bg"
       >
-        <div className="wallet-silk-form-scroll flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain">{children}</div>
+        <div className="flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain">{children}</div>
         <EdgeActionButton home={false} inForm back={back} onActivate={() => { (document.activeElement as HTMLElement | null)?.blur(); onHome(); }} />
       </div>
     </>,

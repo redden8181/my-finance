@@ -67,32 +67,3 @@ export function accentTokens(color:string | null,dark:boolean):Record<string,str
     "--orb-1":rgba(tint,.25),"--orb-2":rgba(companion(36),.18),
   };
 }
-
-
-/** Test visual theme. Explicit custom colors retain their original semantics and
- * get a hue-matched silk material; no financial data is affected. */
-export function silkAccentTokens(color:string|null,dark:boolean):Record<string,string>{
-  const chosen=validHex(color)?color:(dark?"#9a84f4":"#7158cb");
-  const hsv=hexToHsv(chosen);
-  const tokens=accentTokens(chosen,dark);
-  const neutral=rgb(dark?"#0e0d15":"#f2f1f8");
-  const surface=rgb(dark?"#171521":"#fbfaff");
-  const c=rgb(chosen);
-  const newSurface=hex(mix(surface,c,dark?.045:.025));
-  const readable=(background:string,minimum:number)=>{
-    const against=rgb(dark?"#ffffff":"#000000");
-    for(let i=0;i<=100;i++){const value=hex(mix(c,against,i/100));if(contrast(value,background)>=minimum)return value;}
-    return hex(against);
-  };
-  const accent=readable(newSurface,4.5);
-  const dimCard=hex(mix(surface,c,dark?.14:.08));
-  return{
-    ...tokens,"--bg":hex(mix(neutral,c,dark?.045:.025)),"--surface":newSurface,
-    "--surface2":hex(mix(surface,c,dark?.15:.09)),
-    "--accent":accent,"--chart-accent":accent,"--accent-ink":readable(dimCard,5.5),
-    "--on-accent":contrast(accent,"#ffffff")>=4.5?"#ffffff":"#000000",
-    "--silk-hue-shift":`${Math.round(hsv.h-252)}deg`,
-    "--silk-saturation":String(Math.round((.25+hsv.s*1.35)*100)/100),
-    "--silk-brightness":String(Math.round((.72+hsv.v*.35)*100)/100)
-  };
-}

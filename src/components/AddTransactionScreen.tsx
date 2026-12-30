@@ -208,7 +208,7 @@ export function AddTransactionScreen({
       }
 
       {/* amount */}
-      <div className="wallet-silk-form-amount relative z-20 shrink-0 px-5 pt-5 pb-2 text-center">
+      <div className="relative z-20 shrink-0 px-5 pt-5 pb-2 text-center">
         <button
           onClick={showPad}
           className="mx-auto block max-w-full"

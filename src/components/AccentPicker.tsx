@@ -1,8 +1,7 @@
-import { SilkPanel } from "./SilkPanel";
 import { useState, type PointerEvent } from "react";
 import { ChevronDown, Check, RotateCcw } from "lucide-react";
 import { hsvToHex, hexToHsv, type HSV } from "../utils/accent";
-const presets=["#a8d900","#7158cb","#2374d3","#c98733","#d34c7a","#727680"];
+const presets=["#a8d900","#6a50c7","#2374d3","#c98733","#d34c7a","#727680"];
 export function AccentPicker({color:custom,defaultColor,onChange}:{color:string|null;defaultColor:string;onChange:(color:string|null)=>void}) {
   const color=custom ?? defaultColor;
   const [expanded,setExpanded]=useState(false);
@@ -33,7 +32,7 @@ export function AccentPicker({color:custom,defaultColor,onChange}:{color:string|
       <div className="flex items-center justify-between gap-2" aria-label="Готовые цвета">
         {presets.map(c=><button type="button" key={c} aria-label={c} aria-pressed={color.toLowerCase()===c} onClick={()=>choose(c)} className="press flex h-9 w-9 items-center justify-center rounded-full border border-line" style={{background:c}}>{color.toLowerCase()===c&&<Check size={17} color="white"/>}</button>)}
       </div>
-      <SilkPanel label="Предпросмотр оформления" contentClassName="flex items-center justify-between gap-2 p-3.5"><div><p className="text-xs text-muted">Предпросмотр баланса</p><p className="mt-1 font-display text-lg font-bold text-ink">25 000 ₽</p></div><span className="rounded-full bg-accent px-3 py-2 text-xs font-bold text-on-accent">+ Добавить</span></SilkPanel>
+      <div className="rounded-2xl border border-line bg-accent-soft p-3" aria-label="Предпросмотр оформления"><div className="flex items-center justify-between gap-2"><div><p className="text-xs text-muted">Предпросмотр</p><p className="text-lg font-bold text-accent-ink">25 000 ₽</p></div><span className="rounded-full bg-accent px-4 py-2 text-xs font-bold text-on-accent">+ Добавить</span></div></div>
       <div className="flex items-center justify-between gap-2"><button type="button" className="flex items-center gap-1 text-xs text-muted" onClick={()=>{setHSV(hexToHsv(defaultColor));onChange(null);}}><RotateCcw size={14}/>Стандартный цвет</button><button type="button" className="rounded-full bg-accent px-4 py-2 text-xs font-bold text-on-accent" onClick={()=>setExpanded(false)}>Готово</button></div>
       <p className="text-[11px] text-muted">Цвет сохраняется автоматически. Цвета доходов, расходов и долгов не меняются.</p>
     </div>}

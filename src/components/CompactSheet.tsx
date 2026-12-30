@@ -140,7 +140,7 @@ export function CompactSheet({
           willChange: "transform",
         }}
       >
-        <div className="wallet-silk-compact wallet-sheet-panel touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain no-scrollbar rounded-t-[26px] border-t border-line bg-surface pb-safe shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)]">
+        <div className="wallet-sheet-panel touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain no-scrollbar rounded-t-[26px] border-t border-line bg-surface pb-safe shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)]">
           <div
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}

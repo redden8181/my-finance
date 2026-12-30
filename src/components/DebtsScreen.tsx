@@ -1,4 +1,3 @@
-import { SilkPanel } from "./SilkPanel";
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft,
@@ -170,11 +169,11 @@ export function DebtsScreen({
         <span className="w-10" />
       </header>}
       <div className={embedded ? "pb-2" : "flex-1 overflow-y-auto px-5 pb-10 no-scrollbar"}>
-        {embedded && <h1 className="wallet-silk-section-title mb-4 font-display text-[25px] font-bold tracking-tight">Долги</h1>}
+        {embedded && <h1 className="mb-4 font-display text-[25px] font-bold tracking-tight">Долги</h1>}
         <div className="space-y-5">
         {/* summary */}
-        <SilkPanel label="Сводка долгов" contentClassName="grid grid-cols-2 gap-2.5 p-3.5">
-          <div className="wallet-silk-metric min-w-0 rounded-[18px] p-3.5">
+        <div className="grid animate-rise grid-cols-2 gap-2.5">
+          <div className="rounded-[22px] border border-line bg-surface p-4">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-expense-soft">
               <ArrowUpRight size={15} className="text-expense" strokeWidth={2.6} />
             </span>
@@ -183,7 +182,7 @@ export function DebtsScreen({
               {formatMoney(iOweTotal)}
             </p>
           </div>
-          <div className="wallet-silk-metric min-w-0 rounded-[18px] p-3.5">
+          <div className="rounded-[22px] border border-line bg-surface p-4">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-income-soft">
               <ArrowDownLeft size={15} className="text-income" strokeWidth={2.6} />
             </span>
@@ -192,7 +191,7 @@ export function DebtsScreen({
               {formatMoney(owedTotal)}
             </p>
           </div>
-        </SilkPanel>
+        </div>
 
         {/* add */}
         <button
@@ -215,7 +214,7 @@ export function DebtsScreen({
             </h2>
             <div className="space-y-2.5">
               {open.map((d) => (
-                <div key={d.id} className="wallet-silk-card rounded-[22px] border border-line bg-surface p-4">
+                <div key={d.id} className="rounded-[22px] border border-line bg-surface p-4">
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
@@ -321,7 +320,7 @@ export function DebtsScreen({
             </h2>
             <div className="space-y-2.5">
               {closed.map((d) => (
-                <div key={d.id} className="wallet-silk-card rounded-[22px] border border-line bg-surface p-4">
+                <div key={d.id} className="rounded-[22px] border border-line bg-surface p-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface2">
                       <CircleDollarSign size={18} className="text-muted" />
@@ -519,7 +518,7 @@ export function DebtsScreen({
           </div>
 
           {/* сумма */}
-          <div className="wallet-silk-form-amount relative z-20 shrink-0 px-5 pt-5 pb-3 text-center">
+          <div className="relative z-20 shrink-0 px-5 pt-5 pb-3 text-center">
             <button
               onClick={showPad}
               className="mx-auto block max-w-full"

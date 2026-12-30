@@ -1,4 +1,3 @@
-import { SilkPanel } from "./SilkPanel";
 import { useMemo, useState } from "react";
 import { ChartPie, ChevronLeft, ChevronRight, FileBarChart, History } from "lucide-react";
 import { useAppStore } from "../store/StoreContext";
@@ -121,7 +120,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
   return (
     <div className="space-y-5">
       {/* month nav */}
-      {subTab !== "history" && <div className="wallet-silk-card animate-rise flex items-center justify-between rounded-full border border-line bg-surface p-1.5">
+      {subTab !== "history" && <div className="animate-rise flex items-center justify-between rounded-full border border-line bg-surface p-1.5">
         <button
           onClick={prevMonth}
           className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface2"
@@ -143,7 +142,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
       </div>}
 
       {/* sub tabs */}
-      <div className="wallet-silk-segment relative grid animate-rise grid-cols-3 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "60ms" }}>
+      <div className="relative grid animate-rise grid-cols-3 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "60ms" }}>
         <span
           className="absolute inset-y-1 left-1 pointer-events-none w-[calc((100%-8px)/3)] rounded-full bg-accent transition-transform duration-300"
           style={{ transform: subTab === "history" ? "translateX(200%)" : subTab === "reports" ? "translateX(100%)" : "translateX(0)" }}
@@ -181,7 +180,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
 
       {subTab === "history" ? (
         <section aria-labelledby="analytics-history" className="space-y-2.5">
-          <SilkPanel contentClassName="p-4"><h2 id="analytics-history" className="font-display text-[16px] font-semibold">История операций</h2><p className="mt-1 text-xs text-muted">Все записи по датам</p></SilkPanel>
+          <h2 id="analytics-history" className="px-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">История операций</h2>
           {history.length ? (
             <TransactionDayGroups groups={history.slice(0, historyLimit)} onEdit={onEdit} />
           ) : (
@@ -199,7 +198,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
       ) : (
         <>
           {/* overview card */}
-          <SilkPanel label="Доходы, расходы и итог за месяц" contentClassName="p-5">
+          <section className="animate-rise rounded-[26px] border border-line bg-surface p-5" style={{ animationDelay: "120ms" }}>
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-medium text-muted">Доходы</span>
               <span className="font-display text-[17px] font-semibold text-income tabular-nums">
@@ -239,10 +238,10 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
               </span>
             </div>
             {stats.savingsNet!==0 && <div className="mt-2 flex justify-between text-xs font-semibold text-muted"><span>{stats.savingsNet>0?"В накопления":"Из накоплений"}</span><b className="text-accent-ink tabular-nums">{formatMoney(-stats.savingsNet,true)}</b></div>}
-          </SilkPanel>
+          </section>
 
           {/* mode toggle */}
-          <div className="wallet-silk-segment relative grid animate-rise grid-cols-3 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "180ms" }}>
+          <div className="relative grid animate-rise grid-cols-3 rounded-full border border-line bg-surface p-1" style={{ animationDelay: "180ms" }}>
             <span
               className="absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-full bg-accent transition-transform duration-300"
               style={{
@@ -272,7 +271,7 @@ export function AnalyticsScreen({ onEdit, initialView = "overview", initialMode 
           </div>
 
           {/* donut */}
-          <section className="wallet-silk-card glow-card animate-rise rounded-[26px] border border-line bg-surface p-5" style={{ animationDelay: "240ms" }}>
+          <section className="glow-card animate-rise rounded-[26px] border border-line bg-surface p-5" style={{ animationDelay: "240ms" }}>
             <div className="relative mx-auto h-54 w-54">
               <Donut segments={donutSegments} />
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

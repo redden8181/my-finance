@@ -36,10 +36,12 @@ function AppShell() {
     document.documentElement.classList.toggle("light", !dark);
     const tokens = silkAccentTokens(accent,dark);
     for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
-    document.getElementById("meta-theme-color")?.setAttribute("content",tokens["--bg"]);
-    document.body.style.backgroundColor = tokens["--bg"];
-    document.documentElement.style.backgroundColor = tokens["--bg"];
-  }, [settings.theme,accent]);
+    const homeBg = dark ? "#14121b" : "#f5f4f7";
+    const pageBg = tab === "home" ? homeBg : tokens["--bg"];
+    document.getElementById("meta-theme-color")?.setAttribute("content",tab === "home" ? "#312859" : pageBg);
+    document.body.style.backgroundColor = pageBg;
+    document.documentElement.style.backgroundColor = pageBg;
+  }, [settings.theme,accent,tab]);
   const changeAccent=(color:string|null)=>{setAccent(color);saveAccent(color);};
 
   useEffect(() => {
@@ -83,28 +85,15 @@ function AppShell() {
     setOverlay("edit");
   };
 
-  return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-bg">
-      {/* Одна подложка на весь экран: свечение начинается у верхнего края. */}
-      <div
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-        data-wallet-ambient
-        aria-hidden
-        style={{
-          backgroundImage:
-            "radial-gradient(ellipse 290px 330px at 12% 0%, var(--orb-1) 0%, transparent 100%), radial-gradient(ellipse 270px 300px at 100% 42%, var(--orb-2) 0%, transparent 100%)",
-        }}
-      />
-
-      {/* У верхней панели плавный нижний край, фон не обрывается полосой. */}
-      <header className="sticky top-0 z-30 pt-safe">
-        <div aria-hidden data-wallet-header-scrim
+  const header = (
+    <header className={tab === "home" ? "wallet-silk-home-header relative z-10 pt-safe" : "sticky top-0 z-30 pt-safe"}>
+        {tab !== "home" && <div aria-hidden data-wallet-header-scrim
           className="pointer-events-none absolute inset-0 bg-bg/35 backdrop-blur-xl"
           style={{
             maskImage: "linear-gradient(to bottom, black 0%, black 45%, transparent 100%)",
             WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 45%, transparent 100%)",
           }}
-        />
+        />}
         <div className="relative flex items-center justify-between px-5 pb-2.5">
           <button type="button" aria-label="Кошелёк: на главную"
             onClick={() => { if (tab === "home") window.scrollTo(0, 0); else openTab("home"); }}
@@ -135,13 +124,30 @@ function AppShell() {
           </div>
         </div>
       </header>
+  );
+
+  return (
+    <div className={`relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col ${tab === "home" ? "wallet-silk-home-shell" : "bg-bg"}`}>
+      {/* Одна подложка на весь экран: свечение начинается у верхнего края. */}
+      {tab !== "home" && <div
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        data-wallet-ambient
+        aria-hidden
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 290px 330px at 12% 0%, var(--orb-1) 0%, transparent 100%), radial-gradient(ellipse 270px 300px at 100% 42%, var(--orb-2) 0%, transparent 100%)",
+        }}
+      />}
+
+      {tab !== "home" && header}
 
       <main
         id="wallet-content" data-wallet-screen={tab}
-        className={`relative z-10 flex-1 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "settings" ? "" : "px-5"}`}
+        className={`relative z-10 flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === "home" ? "" : tab === "settings" ? "pt-2" : "pt-2 px-5"}`}
       >
         {tab === "home" && (
           <HomeScreen
+            header={header}
             onEdit={openEdit}
             onOpenPlans={openPlans}
             onOpenDebts={() => openTab("debts")}

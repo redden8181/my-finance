@@ -1,11 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
   Coins,
   HandCoins,
-  History,
   Landmark,
   PiggyBank,
   Plus,
@@ -64,19 +63,21 @@ function OverviewTile({ label, amount, kind, onClick, wide = false, emptyLabel, 
             : kind === "outgoing" ? <ArrowUpRight className="absolute right-2 top-1 h-[36%] w-[36%]" strokeWidth={2.2} /> : null}
         </>}
       </span>
-      <span className="relative flex flex-wrap items-baseline gap-x-1 text-[clamp(10px,3.1vw,12px)] font-semibold leading-tight text-muted">{label}{detail && <span className="text-[9px] font-medium">{detail}</span>}</span>
+      <span className="relative flex flex-wrap items-baseline gap-x-1 text-[clamp(10px,3.1vw,12px)] font-semibold leading-tight text-muted">{label}</span>
       {kind === "neutral" || emptyLabel ? (
         <span className="relative min-w-0 text-[clamp(11px,3.25vw,13px)] font-medium leading-tight text-muted">{emptyLabel || "Нет долгов"}</span>
       ) : (
         <span className={`relative min-w-0 font-display font-bold leading-tight tabular-nums [overflow-wrap:anywhere] ${amountClass}`}
           style={{ color: kind === "plan" || kind === "credit" ? "var(--ink)" : color }}>{formatted}</span>
       )}
+      {detail && <span className="relative text-[10px] leading-none font-medium text-muted">{detail}</span>}
       {progress!==undefined && <span aria-hidden className="relative h-0.5 w-full rounded-full bg-surface2"><span className="block h-full rounded-full bg-accent" style={{width:`${progress*100}%`}}/></span>}
     </button>
   );
 }
 
 export function HomeScreen({
+  header,
   onEdit,
   onOpenPlans,
   onOpenDebts,
@@ -87,6 +88,7 @@ export function HomeScreen({
   onAddPlanned,
   onEditPlanned,
 }: {
+  header: ReactNode;
   onEdit: (tx: Transaction) => void;
   onOpenPlans: () => void;
   onOpenSavings: () => void;
@@ -143,56 +145,56 @@ export function HomeScreen({
   const delay = () => `${section++ * 80}ms`;
 
   return (
-    <div className="space-y-4">
+    <div className="wallet-silk-home-flow space-y-3.5">
       {/* The original procedural silk material is the visual signature of this theme. */}
       <section
         data-wallet-silk-hero
-        className="wallet-silk-hero animate-rise relative isolate overflow-hidden rounded-[26px] border"
+        className="wallet-silk-hero wallet-silk-fullbleed animate-rise relative isolate overflow-hidden rounded-b-[30px]"
         style={{ animationDelay: delay() }}
       >
         <div className="wallet-silk-backdrop pointer-events-none absolute" aria-hidden="true" />
         <div className="wallet-silk-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-        <div className="relative p-5 pb-0">
+        {header}
+        <div className="wallet-silk-home-balance relative px-5 pt-2 pb-0">
           <button type="button" aria-label="Общая аналитика" onClick={() => onOpenAnalytics("all")}
             className="press block w-full text-left">
             <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-white/80" />
-              <span className="flex-1 text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Общий баланс</span>
+              <span className="flex-1 text-[13px] font-medium text-muted">Общий баланс</span>
               <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
             </span>
-            <span className="wallet-silk-balance mt-2 block font-display leading-none font-bold tracking-tight [overflow-wrap:anywhere]">{formatMoney(balance)}</span>
+            <span className="wallet-silk-balance mt-3 block font-display leading-none font-bold tracking-tight [overflow-wrap:anywhere]">{formatMoney(balance)}</span>
           </button>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2.5 text-left">
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => onOpenAnalytics("income")} aria-label="Аналитика доходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2 text-left">
               <span className="flex items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-income/15">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-income/15">
                   <TrendingUp size={15} className="text-income" strokeWidth={2.6} />
                 </span>
-                <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+                <span className="text-[11px] font-semibold text-muted">
                   Доходы
                 </span>
               </span>
-              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
+              <span className="mt-1 block font-display text-[clamp(12px,3.8vw,15px)] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.income)}
               </span>
             </button>
-            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2.5 text-left">
+            <button type="button" onClick={() => onOpenAnalytics("expense")} aria-label="Аналитика расходов" className="wallet-silk-metric press min-w-0 rounded-2xl px-3 py-2 text-left">
               <span className="flex items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-expense/15">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-expense/15">
                   <TrendingDown size={15} className="text-expense" strokeWidth={2.6} />
                 </span>
-                <span className="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+                <span className="text-[11px] font-semibold text-muted">
                   Расходы
                 </span>
               </span>
-              <span className="mt-1.5 block text-[15px] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
+              <span className="mt-1 block font-display text-[clamp(12px,3.8vw,15px)] leading-snug font-bold text-white tabular-nums [overflow-wrap:anywhere]">
                 {formatMoney(monthStats.expense)}
               </span>
             </button>
           </div>
         </div>
 
-        <button type="button" aria-label="Итоги месяца в аналитике" onClick={() => onOpenAnalytics("all")} className="press relative mt-3 grid w-full grid-cols-2 gap-x-3 gap-y-2 border-t border-line px-5 py-3 text-left text-sm">
+        <button type="button" aria-label="Итоги месяца в аналитике" onClick={() => onOpenAnalytics("all")} className="press relative mt-2 grid w-full grid-cols-2 gap-x-3 gap-y-2 px-5 py-2 text-left text-sm">
           <span className="flex min-w-0 flex-col gap-1">
             <span className="text-[11px] font-medium leading-tight text-muted">Итого за месяц</span>
             <span
@@ -224,30 +226,29 @@ export function HomeScreen({
             <span className="text-[13px] font-bold tabular-nums [overflow-wrap:anywhere]">{formatMoney(carryover)}</span>
           </span>
         </button>
-      </section>
-
-      <div className="space-y-2">
+      <div className="relative space-y-2 px-5 pt-2 pb-4">
       <section aria-label="Планы и долги" data-layout={noDebts ? "empty" : hasBothDebts ? "both" : "one"}
         className={`animate-rise grid gap-2 ${noDebts || hasBothDebts ? "grid-cols-3" : "grid-cols-2"}`}
-        style={{ animationDelay: delay(), gridAutoRows: "minmax(70px, auto)" }}>
+        style={{ animationDelay: delay(), gridAutoRows: "minmax(62px, auto)" }}>
         <OverviewTile label="Планы на месяц" amount={monthPlannedTotal} kind="plan" wide={noDebts} onClick={onOpenPlans} />
         {hasIncoming && <OverviewTile label="Мне должны" amount={debtTotals.owedToMe} kind="incoming" onClick={onOpenDebts} />}
         {hasOutgoing && <OverviewTile label="Я должен" amount={debtTotals.iOwe} kind="outgoing" onClick={onOpenDebts} />}
         {noDebts && <OverviewTile label="Долги" amount={0} kind="neutral" onClick={onOpenDebts} />}
       </section>
-      <section aria-label="Накопления и кредиты" className="grid grid-cols-2 gap-2" style={{gridAutoRows:"minmax(70px, auto)"}}>
+      <section aria-label="Накопления и кредиты" className="grid grid-cols-2 gap-2" style={{gridAutoRows:"minmax(62px, auto)"}}>
         <OverviewTile label="Накопления" amount={savingsTotal} kind="savings" emptyLabel={goals.length===0?"Нет целей":undefined} progress={targetTotal>0?Math.min(1,savingsTotal/targetTotal):undefined} onClick={onOpenSavings}/>
         <OverviewTile label="Кредиты" amount={nextCredit?.amount??0} kind="credit" detail={nextCredit?formatDateShort(nextCredit.dueDate.toISOString()):undefined} emptyLabel={nextCredit?undefined:openCredits?"Нет взносов":"Нет кредитов"} onClick={onOpenCredits}/>
       </section>
       </div>
+      </section>
 
-      <section id="future-expenses-list" className="wallet-silk-feed animate-rise" style={{ animationDelay: delay() }}>
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.12em] text-muted uppercase">
-            <Target size={13} /> Ближайшие платежи
+      <section id="future-expenses-list" className="wallet-silk-home-panel wallet-silk-feed animate-rise" style={{ animationDelay: delay() }}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+          <h2 className="min-w-0 text-[16px] font-bold tracking-tight text-ink">
+            Ближайшие платежи
           </h2>
           <button type="button" onClick={onAddPlanned} aria-label="Добавить будущую трату"
-            className="press flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-accent-ink">
+            className="press flex min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-[11px] font-bold text-accent-ink">
             <Plus size={13} strokeWidth={3} /> Добавить
           </button>
         </div>
@@ -261,9 +262,8 @@ export function HomeScreen({
       </section>
 
       {/* ---- История ---- */}
-      <section aria-label="История на главной" className="wallet-silk-history-home animate-rise" style={{ animationDelay: delay() }}>
-        <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[11px] font-semibold tracking-[0.18em] text-muted uppercase">
-          <History size={13} />
+      <section aria-label="История на главной" className="wallet-silk-home-panel wallet-silk-history-home animate-rise" style={{ animationDelay: delay() }}>
+        <h2 className="mb-3 text-[16px] font-bold tracking-tight text-ink">
           История за 7 дней
         </h2>
 

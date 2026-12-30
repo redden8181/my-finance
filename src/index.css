@@ -543,3 +543,125 @@ html[data-wallet-overlay-active] #root { touch-action: none; overscroll-behavior
 :root.dark .wallet-silk-payment { box-shadow: inset 0 1px 0 rgba(255,255,255,.07),0 6px 16px -12px #000; }
 :root.dark .wallet-silk-payment-icon,
 :root.dark .wallet-silk-transaction-icon { box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+
+/* Home composition: a single, full-width top sheet from the safe area to
+   the end of the interactive overview grid; quiet neutral panels below. */
+.wallet-silk-home-shell { background: #f5f4f7; }
+:root.dark .wallet-silk-home-shell { background: #14121b; }
+.wallet-silk-fullbleed {
+  --surface: #352d59;
+  --surface2: #504476;
+  --accent-ink: #e9dcff;
+  --ink: #ffffff;
+  --muted: #eee8f9;
+  --line: rgba(255,255,255,.19);
+  border: 0;
+  box-shadow: none;
+  border-radius: 0 0 30px 30px;
+}
+:root.dark .wallet-silk-fullbleed { box-shadow: none; }
+.wallet-silk-fullbleed > .wallet-silk-backdrop {
+  inset: -2%;
+  background: url("./assets/silk-home.webp") center / cover no-repeat;
+}
+.wallet-silk-fullbleed > .wallet-silk-scrim {
+  background: linear-gradient(110deg,rgba(18,12,39,.14),rgba(22,12,42,.06) 52%,rgba(16,12,30,.12));
+}
+.wallet-silk-home-header { color: white; }
+.wallet-silk-home-header button > span:first-child,
+.wallet-silk-home-header button[aria-label="Настройки"] {
+  background: rgba(255,255,255,.12);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.2);
+}
+.wallet-silk-home-balance .wallet-silk-balance { font-size:clamp(30px,10.5vw,43px); }
+.wallet-silk-fullbleed .wallet-silk-metric,
+.wallet-silk-fullbleed .wallet-silk-tile {
+  background: rgba(250,240,255,.12) !important;
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+.wallet-silk-fullbleed .wallet-silk-tile::before,
+.wallet-silk-fullbleed .wallet-silk-tile::after { display:none; }
+.wallet-silk-fullbleed .wallet-silk-tile .text-muted { color:#eee8f9; }
+.wallet-silk-fullbleed .wallet-silk-tile[data-overview-tile="savings"] .bg-accent { background:#eee2ff; }
+.wallet-silk-fullbleed .wallet-silk-tile .bg-surface2 { background:rgba(255,255,255,.24); }
+.wallet-silk-fullbleed .wallet-silk-tile-icon { opacity:.23; }
+.wallet-silk-home-panel {
+  margin-inline: 16px;
+  padding: 10px 12px 12px;
+  border-radius: 22px;
+  background: #fff;
+  border: 1px solid #e9e5ef;
+  box-shadow: none;
+}
+:root.dark .wallet-silk-home-panel {
+  background: #201d29;
+  border-color: #393340;
+}
+.wallet-silk-home-panel [data-payment-tone] {
+  border-radius: 14px;
+  background: #f5f3f8;
+  border: 1px solid #e9e5ef;
+  box-shadow: none;
+  padding: 9px 10px 12px;
+}
+:root.dark .wallet-silk-home-panel [data-payment-tone] {
+  background: #2b2634;
+  border-color: #393340;
+}
+.wallet-silk-home-panel [data-payment-tone]::before,
+.wallet-silk-home-panel [data-payment-tone]::after,
+.wallet-silk-home-panel [data-credit-watermark] { display:none; }
+.wallet-silk-home-panel [data-payment-tone] .wallet-silk-payment-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+.wallet-silk-home-panel [data-payment-tone] .wallet-silk-deadline {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.wallet-silk-home-panel [data-payment-tone] .wallet-silk-track {
+  bottom: 4px;
+  height: 2px;
+  inset-inline: 10px;
+}
+.wallet-silk-home-panel .wallet-silk-day {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+.wallet-silk-home-panel .wallet-silk-day-header {
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.wallet-silk-home-panel .wallet-silk-day-header::before,
+.wallet-silk-home-panel .wallet-silk-day-header::after { display: none; }
+.wallet-silk-home-panel .wallet-silk-day-rows { background: transparent; padding-inline: 3px; }
+.wallet-silk-home-panel .wallet-silk-transaction { padding-block: 9px; }
+.wallet-silk-home-panel .wallet-silk-transaction-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--surface2);
+  box-shadow: none;
+}
+.wallet-silk-home-panel .wallet-silk-history-link {
+  min-height: 42px;
+  background: transparent;
+  border: none;
+  margin-top: 6px;
+  padding-inline: 3px;
+  color: var(--muted);
+}

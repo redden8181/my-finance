@@ -76,12 +76,13 @@ export function FutureExpenseCard({ item, index, onEditPlanned, homePreview = fa
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{title}</span>
             <span className="mt-0.5 block text-xs font-medium text-muted">
+              {homePreview && item.monthly && <>{loan ? "По графику кредита" : "Каждый месяц"} · </>}
               {item.daysUntil > NOTICE_DAYS ? formatDateFull(due) : formatDateShort(due)}
             </span>
             {goal && <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
               <PiggyBank size={12} aria-hidden="true" /> Цель накоплений
             </span>}
-            {item.monthly && (
+            {item.monthly && !homePreview && (
               <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${highlightLoan ? "text-sky-800 dark:text-sky-300" : "text-muted"}`}>
                 {!highlightLoan && (loan ? <Landmark size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />)} {loan ? "По графику кредита" : "Каждый месяц"}
               </span>
